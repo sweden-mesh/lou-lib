@@ -50,6 +50,21 @@ every fork file the same on both. (`MQTTObserverValidation.h` and `OtaUpdateMode
 lou-23rc2.) A helper that comes to differ moves back into each base, and a quoted include of it
 here becomes `<helpers/...>`.
 
+## Tests
+
+`test/` holds the fork's host suites (`test/test_*/`), the stub `test/stubs/Arduino.h` and the
+files they read (`test/data/`). Like the helpers, they only run inside a base: each base's
+`tools/lou-tests.sh` copies them into its own `test/`, where they are git-ignored, and then the
+base's native envs run them with its own suites:
+
+```sh
+tools/lou-tests.sh && pio test -e native -e native_ar ...
+```
+
+The envs' `test_filter` and `test_ignore` lines name the suites as before. A suite that writes a
+file (`test_mqtt_control` writes `test/data/command-verdicts*.txt`) writes the base's copy;
+copy it back here to change it.
+
 ## License
 
 MIT, as MeshCore. See `LICENSE`.
