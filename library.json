@@ -3,6 +3,6 @@
   "version": "0.0.1",
   "description": "The lou fork's shared helpers, built inside the firmware that includes them.",
   "build": {
-    "flags": ["-I ../../src"]
+    "flags": ["-I $PROJECT_SRC_DIR"]
   }
 }

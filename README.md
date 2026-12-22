@@ -12,8 +12,10 @@ repository.
 
 The helpers include headers of the firmware they are built into (`MeshCore.h`,
 `helpers/IdentityStore.h`, `helpers/RtcBackup.h`), and they are compiled with that firmware's
-flags. `library.json` puts the base's `src/` on the include path (`-I ../../src`). So the library
-is only ever built inside a base, and its tests run there too.
+flags. `library.json` puts the base's `src/` on the include path (`-I $PROJECT_SRC_DIR`, which
+PlatformIO expands to the building project's source folder, wherever the library sits: a
+`symlink://` checkout, `.pio/libdeps/` or a git URL). So the library is only ever built inside a
+base, and its tests run there too.
 
 `#include <helpers/...>` finds a helper whether it lives here or in the base, so no caller
 names this library.
