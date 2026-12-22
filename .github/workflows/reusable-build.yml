@@ -1,0 +1,107 @@
+# Build lou-lib inside one base: check out the base and lou-lib side by side, point the base's
+# `lou = ...` lib_deps at that lou-lib, run lou-lib's host suites there (tools/lou-tests.sh) and
+# build a few target envs. lou-lib's own CI calls it once per base; a base calls it with its pin.
+name: Build inside a base
+
+on:
+  workflow_call:
+    inputs:
+      base_repository:
+        description: The base, owner/name (e.g. sweden-mesh/MeshCore-lou-core)
+        type: string
+        required: true
+      base_ref:
+        description: The base's commit, branch or tag
+        type: string
+        required: true
+      lou_lib_ref:
+        description: lou-lib's commit, branch or tag; it replaces the base's own pin
+        type: string
+        required: true
+      test_envs:
+        description: Native envs for pio test, space-separated
+        type: string
+        required: true
+      build_envs:
+        description: Target envs to build, a JSON array
+        type: string
+        required: true
+      build_flags:
+        description: PLATFORMIO_BUILD_FLAGS for the target builds (default asarrc)
+        type: string
+        default: -DWITH_AUTO_SCOPE=1 -DWITH_AUTO_REPLY=1 -DWITH_MQTT_COMMAND=1
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - &lou-lib
+        name: Check out lou-lib
+        uses: actions/checkout@v6
+        with:
+          repository: sweden-mesh/lou-lib
+          ref: ${{ inputs.lou_lib_ref }}
+          path: lou-lib
+      - &base
+        name: Check out the base
+        uses: actions/checkout@v6
+        with:
+          repository: ${{ inputs.base_repository }}
+          ref: ${{ inputs.base_ref }}
+          path: base
+      - &pin
+        name: Point the base at this lou-lib
+        working-directory: base
+        run: |
+          sed -i -E 's|^([[:space:]]*lou = ).*$|\1symlink://../lou-lib|' platformio.ini
+          grep -n '^[[:space:]]*lou = ' platformio.ini
+          grep -q '^[[:space:]]*lou = symlink://../lou-lib$' platformio.ini
+      - &python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Cache PlatformIO
+        uses: actions/cache@v5
+        with:
+          path: ~/.platformio
+          key: pio-${{ inputs.base_repository }}-tests-${{ hashFiles('base/platformio.ini') }}
+          restore-keys: pio-${{ inputs.base_repository }}-tests-
+      - &pio
+        name: Install PlatformIO
+        run: pip install --upgrade platformio
+      - name: lou-lib's suites into the base
+        working-directory: base
+        run: bash tools/lou-tests.sh
+      - name: Host tests
+        working-directory: base
+        run: |
+          args=()
+          for e in ${{ inputs.test_envs }}; do args+=(-e "$e"); done
+          pio test "${args[@]}"
+
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        env: ${{ fromJSON(inputs.build_envs) }}
+    steps:
+      - *lou-lib
+      - *base
+      - *pin
+      - *python
+      - name: Cache PlatformIO
+        uses: actions/cache@v5
+        with:
+          path: ~/.platformio
+          key: pio-${{ inputs.base_repository }}-${{ matrix.env }}-${{ hashFiles('base/platformio.ini', 'base/variants/**/platformio.ini') }}
+          restore-keys: pio-${{ inputs.base_repository }}-${{ matrix.env }}-
+      - *pio
+      - name: Build ${{ matrix.env }}
+        working-directory: base
+        env:
+          PLATFORMIO_BUILD_FLAGS: ${{ inputs.build_flags }}
+        run: pio run -e ${{ matrix.env }}
