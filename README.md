@@ -65,6 +65,36 @@ The envs' `test_filter` and `test_ignore` lines name the suites as before. A sui
 file (`test_mqtt_control` writes `test/data/command-verdicts*.txt`) writes the base's copy;
 copy it back here to change it.
 
+## Tools
+
+`tools/` holds the fork's scripts, once: the release manifests and their signing
+(`manifest.py`, `release-candidate.sh`, `check-release-candidate.sh`), the build plan
+(`build-matrix.sh`, `check-build-matrix.sh`, `ci-plan.sh`, `ci-pr-plan.sh`), the image checks
+(`verify_ota_channel.py`, `check-quiet-image.sh`), the upstream merge (`upstream-check.sh`), the
+stack checkers (`check_stack_frames.py`, `check_stack_chain.py`, `stack-allowlist.txt`), the
+vector generators (`mcc3-vectors.py`, `malive-vectors.py`) and the tests of them.
+
+A base runs them through its `tools/lou-tool.sh`, which finds the lou-lib the base pins (as
+`lou-tests.sh` does) and runs the tool with `LOU_BASE` set to the base:
+
+```sh
+tools/lou-tool.sh build-matrix.sh -n          # in a base: what this base would build
+tools/lou-tool.sh release-candidate.sh -c <candidate> -t <tag>
+```
+
+A tool that works on a base (the build plan, `check_stack_frames.py`'s `--fork-files`) reads it
+from `LOU_BASE`, else the current directory; the base's own lists stay there
+(`scripts/boards-core.txt`, `scripts/boards-companion.txt`, `test/data/build-matrix-*.txt`). The
+rest work on this checkout alone, and their tests run here:
+
+```sh
+python3 tools/test_manifest.py            # needs pycryptodome
+python3 tools/test_check_stack_frames.py
+python3 tools/test_check_stack_chain.py
+python3 tools/mcc3-vectors.py --check
+python3 tools/malive-vectors.py --check
+```
+
 ## License
 
 MIT, as MeshCore. See `LICENSE`.
