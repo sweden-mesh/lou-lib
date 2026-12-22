@@ -25,13 +25,25 @@ names this library.
 In the base's `platformio.ini`, in `[arduino_base]`, which every board env inherits:
 
 ```ini
+[lou]
+lib = https://github.com/sweden-mesh/lou-lib.git#lou-24
+
+[arduino_base]
 lib_deps =
+  lou = ${lou.lib}
   ...
-  lou = https://github.com/sweden-mesh/lou-lib.git#lou-24
 ```
 
 The tag is the pin: a change here reaches a base only when that base moves its pin. For work on
-both at once, point it at a local checkout instead (`lou = symlink://../lou-lib`).
+both at once, point it at a local checkout in the base's git-ignored `platformio.local.ini`:
+
+```ini
+[lou]
+lib = symlink://../lou-lib
+```
+
+`library.json`'s version is the tag's in semver: `lou-<nn>` is `0.<nn>.0`, `lou-<nn>rc<n>` is
+`0.<nn>.0-rc<n>`, `lou-<nn>.<k>` is `0.<nn>.<k>`.
 
 Name the library in `lib_deps`. PlatformIO's dependency finder does not follow headers under
 `examples/`, so a companion build that reaches a helper only through
