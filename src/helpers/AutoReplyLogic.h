@@ -155,7 +155,7 @@ static inline const char* autoReplyNodeRegion(const char* home, const char* defa
   if (home != NULL && home[0] && strcmp(home, "*") != 0) return home;
   if (default_scope == NULL) return NULL;
   const char* name = default_scope[0] == '#' ? default_scope + 1 : default_scope;
-  return strlen(name) > 2 ? default_scope : NULL;
+  return strlen(name) >= 2 ? default_scope : NULL;
 }
 
 // The region behind the test channel and the reply's scope: `autoreply.region` when it is
