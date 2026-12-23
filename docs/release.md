@@ -419,8 +419,8 @@ gdpr release (`REFUSED: 144 problems, nothing written`).
 
 ## 10. Release candidates
 
-**At most one candidate a day: at the end of the day, or when the backlog is empty.** One fix or feature
-never gets a candidate of its own. Until then, build and bench from the commit: such an image is
+**No candidate while the version's backlog has open tasks, not even after a full day's work.** When it is
+empty: one, and never more than one a day. One fix or feature never gets a candidate of its own. Until then, build and bench from the commit: such an image is
 named by its commit hash, never by an `rc` number, and the bases may pin lou-lib by commit. Tag lou-lib once,
 with the candidate. Number candidates `rc1`, `rc2` and so on, and use no number for a bench build.
 
