@@ -64,8 +64,9 @@ class Table(unittest.TestCase):
         # the battery cut-off and the radio watchdog are what keeps a node safe without a visit
         for b in C3 + STM32:
             for combo, parts in TABLE[b].items():
-                if "upkeep" in parts and not (b in STM32 and combo in ("asar", "asrc")):
-                    self.assertEqual((b, combo), ("Tenstar_C3_sx1262_repeater", "arrc"))
+                if not (b in STM32 and combo in ("asar", "asrc")):
+                    self.assertNotIn("upkeep", parts, (b, combo))
+        self.assertNotIn("arrc", TABLE["Tenstar_C3_sx1262_repeater"])   # it only fits without it (operator 2026-12-23)
 
 
 class Plans(unittest.TestCase):

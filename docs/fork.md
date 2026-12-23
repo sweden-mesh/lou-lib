@@ -20,7 +20,8 @@ What each release builds:
 | core MeshCore | the 3 ESP32-C3 boards: Xiao C3, Tenstar C3 with sx1262 and with sx1268 | `ar`, `rc`, `arrc` | the same | `asarrc`, which does not fit; from lou-24 as below |
 | core MeshCore | the 4 STM32WLE5 boards: RAK3x72, Tiny Relay, Wio-E5, Wio-E5 mini | `ar`, `rc`, `arrc` (not the Wio-E5 mini) | the same | `asar` and `asrc` (the Wio-E5 mini `asar` only); from lou-24 as below |
 
-From lou-24 a board that `asarrc` does not fit gets every combination that does (operator
+From lou-24 a board that `asarrc` does not fit gets every combination that does, but for the Tenstar
+C3 sx1262's `arrc`, which only fits without the battery cut-off and the radio watchdog (operator, both
 2026-12-23). An image that does not fit whole is built without as few parts as possible, first
 those an owner misses least. `tools/board-images.txt` is the list, one line per image, and the only
 place it is kept:
@@ -28,8 +29,8 @@ place it is kept:
 | board | images | left out |
 |---|---|---|
 | Xiao C3 | `as`, `ar`, `rc`, `asar`, `asrc` | `rc`: get-config, filter, ladder; `asar`: get-config, retx; `asrc`: get-config, retx, filter, at, ladder |
-| Tenstar C3 sx1262 | `as`, `ar`, `rc`, `asar`, `asrc`, `arrc` | `asrc`: get-config, retx; `arrc`: everything but the triggers |
-| Tenstar C3 sx1268 | the same | `asrc`: get-config; `arrc`: everything but upkeep |
+| Tenstar C3 sx1262 | `as`, `ar`, `rc`, `asar`, `asrc` | `asrc`: get-config, retx |
+| Tenstar C3 sx1268 | those and `arrc` | `asrc`: get-config; `arrc`: everything but upkeep |
 | RAK3x72, Tiny Relay, Wio-E5 | `as`, `ar`, `rc`, `asar`, `asrc` | `ar`: get-config; `rc`: everything but upkeep; `asar`: upkeep, retx, filter; `asrc`: everything |
 | Wio-E5 mini | `as`, `ar`, `asar` | `ar`: get-config, retx, filter, trigger; `asar`: those and upkeep |
 

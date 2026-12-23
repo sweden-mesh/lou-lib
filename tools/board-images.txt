@@ -5,7 +5,8 @@
 #
 #   <board>  <combination>  [<part left out> ...]
 #
-# Every combination that fits its board is built (operator 2026-12-23). An image that does not fit
+# Every combination that fits its board is built, but not the Tenstar C3 sx1262's arrc, which only fits
+# without upkeep (operator, both 2026-12-23). An image that does not fit
 # whole leaves out as few parts as it can, first those an owner misses least: get-config, retx,
 # filter, at, trigger, mesh-clock, ladder, and upkeep last (the battery cut-off and the radio
 # watchdog; retx, filter and mesh-clock go with it). At least 200 bytes stay free.
@@ -29,7 +30,6 @@ Tenstar_C3_sx1262_repeater ar
 Tenstar_C3_sx1262_repeater rc
 Tenstar_C3_sx1262_repeater asar
 Tenstar_C3_sx1262_repeater asrc  get-config retx
-Tenstar_C3_sx1262_repeater arrc  get-config retx filter at mesh-clock ladder upkeep
 Tenstar_C3_sx1268_repeater as
 Tenstar_C3_sx1268_repeater ar
 Tenstar_C3_sx1268_repeater rc
