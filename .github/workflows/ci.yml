@@ -15,6 +15,27 @@ permissions:
   contents: read
 
 jobs:
+  tools:
+    # The release and check tools' own tests; they need no base.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - run: pip install pycryptodome
+      - name: manifest.py and release-candidate.sh
+        run: python3 tools/test_manifest.py
+      - name: release-candidate.sh on a made-up candidate
+        run: bash tools/check-release-candidate.sh
+      - name: verify_ota_channel.py
+        run: python3 tools/verify_ota_channel.py --self-test
+      - name: Stack checks
+        run: |
+          python3 tools/test_check_stack_frames.py
+          python3 tools/test_check_stack_chain.py
+
   core:
     # A PR from this repository already runs on its push.
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
