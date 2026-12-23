@@ -21,7 +21,7 @@ jobs:
     uses: ./.github/workflows/reusable-build.yml
     with:
       base_repository: sweden-mesh/MeshCore-lou-core
-      base_ref: 5f9f5942934055c6727254c454f542fcb02281da # l24-27-lou-lib; main once it pins lou-lib (L24-29)
+      base_ref: 726f6ecaa3741b4cd521809c6fa19757495c8374 # MeshCore-lou-core main (L24-30)
       lou_lib_ref: ${{ github.sha }}
       test_envs: native native_kiss_modem native_ar
       build_envs: '["Heltec_v3_repeater", "RAK_4631_repeater"]'
@@ -31,7 +31,7 @@ jobs:
     uses: ./.github/workflows/reusable-build.yml
     with:
       base_repository: sweden-mesh/MeshCore-lou-observer
-      base_ref: 3ed36527531b668bc3f1f0c4aee5e9dc086a868d # l24-27-lou-lib; main once it pins lou-lib (L24-29)
+      base_ref: 376f6be37e5830dccdb679f2dd5578e04cda5a4f # MeshCore-lou-observer main (L24-31)
       lou_lib_ref: ${{ github.sha }}
       test_envs: native native_ota_channel native_kiss_modem native_jwt_helper native_v2 native_ar native_rc native_arrc
       build_envs: '["Xiao_S3_repeater_observer_mqtt", "RAK_4631_repeater"]'
