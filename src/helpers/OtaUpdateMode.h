@@ -34,6 +34,7 @@ static inline const char* otaUpdateModeRefusal(bool image_pending) {
 // request while power holds is numbered after it.
 #define OTA_UM_TRIGGER_MAGIC 0x55504421u   // "UPD!"
 #define OTA_UM_TRIGGER_SPENT 0x55504400u
+#define OTA_UM_TRIGGER_ENDED 0x55504445u   // the update mode wrote its result before it restarted
 #define OTA_UM_CHANNEL_MAX   7
 
 struct OtaUmTrigger {
@@ -48,7 +49,8 @@ static inline uint16_t otaUmTriggerCheck(uint32_t magic, uint8_t channel, uint8_
 }
 
 static inline bool otaUmTriggerChecks(const OtaUmTrigger& t) {
-  return (t.magic == OTA_UM_TRIGGER_MAGIC || t.magic == OTA_UM_TRIGGER_SPENT) &&
+  return (t.magic == OTA_UM_TRIGGER_MAGIC || t.magic == OTA_UM_TRIGGER_SPENT ||
+          t.magic == OTA_UM_TRIGGER_ENDED) &&
          t.channel <= OTA_UM_CHANNEL_MAX && t.counter != 0 &&
          t.check == otaUmTriggerCheck(t.magic, t.channel, t.counter);
 }
@@ -70,15 +72,34 @@ static inline bool otaUmTriggerTake(OtaUmTrigger* t, bool software_reset, uint8_
                                     uint8_t* counter) {
   if (t == NULL) return false;
   const bool armed = t->magic == OTA_UM_TRIGGER_MAGIC && otaUmTriggerChecks(*t);
-  if (otaUmTriggerChecks(*t)) {
-    t->magic = OTA_UM_TRIGGER_SPENT;
+  if (armed) {
+    t->magic = OTA_UM_TRIGGER_SPENT;   // spent and ended records stay as they are
     t->check = otaUmTriggerCheck(t->magic, t->channel, t->counter);
-  } else {
+  } else if (!otaUmTriggerChecks(*t)) {
     memset(t, 0, sizeof(*t));
   }
   if (!armed || !software_reset) return false;
   if (channel) *channel = t->channel;
   if (counter) *counter = t->counter;
+  return true;
+}
+
+// The update mode wrote its result: what is left is no longer an update mode in progress.
+static inline void otaUmTriggerEnd(OtaUmTrigger* t) {
+  if (t == NULL || !otaUmTriggerChecks(*t)) return;
+  t->magic = OTA_UM_TRIGGER_ENDED;
+  t->check = otaUmTriggerCheck(t->magic, t->channel, t->counter);
+}
+
+// At boot, before otaUmTriggerTake: an update mode that began (spent) but never wrote its
+// result (not ended), followed by a panic or watchdog reset, died where it ran. True once,
+// with its number; the record is ended, so the next reset does not report it again.
+static inline bool otaUmTriggerCrashed(OtaUmTrigger* t, bool crash_reset, uint8_t* counter) {
+  if (t == NULL || !crash_reset || t->magic != OTA_UM_TRIGGER_SPENT || !otaUmTriggerChecks(*t)) {
+    return false;
+  }
+  if (counter) *counter = t->counter;
+  otaUmTriggerEnd(t);
   return true;
 }
 

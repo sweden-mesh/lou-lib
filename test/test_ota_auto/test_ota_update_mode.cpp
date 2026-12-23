@@ -209,3 +209,40 @@ TEST(OtaUpdateMode, TheSameBuildByItsHash) {
   EXPECT_FALSE(otaUmSameBuild(NULL, "x-1a2b3c4d"));
   EXPECT_FALSE(otaUmSameBuild("1a2b3c4d", "1a2b3c4d"));  // no hash token
 }
+
+TEST(OtaUpdateMode, AnUpdateModeThatDiesIsReportedOnceAfterTheCrash) {
+  OtaUmTrigger t = otaUmTriggerArm(garbage(0x00), 2);
+  uint8_t ch = 0, n = 0;
+  EXPECT_FALSE(otaUmTriggerCrashed(&t, false, &n));     // the restart into update mode
+  ASSERT_TRUE(otaUmTriggerTake(&t, true, &ch, &n));
+  EXPECT_EQ(n, 1);
+  // update mode panics before it writes a result: the next boot is a crash reset
+  uint8_t crashed = 0;
+  EXPECT_TRUE(otaUmTriggerCrashed(&t, true, &crashed));
+  EXPECT_EQ(crashed, 1);
+  EXPECT_FALSE(otaUmTriggerTake(&t, false, &ch, &n));   // and it boots normally
+  // a later crash while power holds is not this update mode's
+  EXPECT_FALSE(otaUmTriggerCrashed(&t, true, &crashed));
+  EXPECT_FALSE(otaUmTriggerTake(&t, false, &ch, &n));
+}
+
+TEST(OtaUpdateMode, AnUpdateModeThatEndedIsNeverACrashLater) {
+  OtaUmTrigger t = otaUmTriggerArm(garbage(0x00), 1);
+  uint8_t ch = 0, n = 0, crashed = 0;
+  ASSERT_TRUE(otaUmTriggerTake(&t, true, &ch, &n));
+  otaUmTriggerEnd(&t);                                   // the result was written
+  EXPECT_FALSE(otaUmTriggerTake(&t, true, &ch, &n));     // the restart into the new image
+  EXPECT_FALSE(otaUmTriggerCrashed(&t, true, &crashed)); // a panic days later
+  EXPECT_FALSE(otaUmTriggerTake(&t, false, &ch, &n));
+  EXPECT_EQ(otaUmTriggerArm(t, 1).counter, 2);           // numbering goes on
+}
+
+TEST(OtaUpdateMode, OnlyACrashResetCountsAsAnUpdateModeCrash) {
+  OtaUmTrigger t = otaUmTriggerArm(garbage(0x00), 1);
+  uint8_t ch = 0, n = 0, crashed = 0;
+  ASSERT_TRUE(otaUmTriggerTake(&t, true, &ch, &n));
+  EXPECT_FALSE(otaUmTriggerCrashed(&t, false, &crashed));   // a software restart
+  OtaUmTrigger g = garbage(0x5A);
+  EXPECT_FALSE(otaUmTriggerCrashed(&g, true, &crashed));    // after a power cut
+}
+
