@@ -47,4 +47,5 @@ For someone who builds or changes the firmware:
 - [fork-contributing.md](fork-contributing.md): read before changing anything.
 - [release.md](release.md): cutting a release in the three repositories, and the pointer releases in the old one.
 - [auto_scope.md](auto_scope.md): auto-scope on the wire.
+- [get-config.md](get-config.md): `get config`, the whole config in one answer (format 1), and its shared vectors.
 - [lou-lib's README](../README.md): how to change shared code and move a base's pin.

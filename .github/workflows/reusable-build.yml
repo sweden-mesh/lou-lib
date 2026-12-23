@@ -77,7 +77,12 @@ jobs:
         run: pip install --upgrade platformio
       - name: lou-lib's suites into the base
         working-directory: base
-        run: bash tools/lou-tests.sh
+        run: |
+          # A suite or data file newer than the pinned base is not in its .gitignore yet: ignore
+          # lou-lib's test entries here too. One the base tracks is still refused by lou-tests.sh.
+          (cd ../lou-lib/test && ls -d test_*/ stubs/ data/*) | sed 's|^|/test/|' > "$RUNNER_TEMP/lou-lib-tests.ignore"
+          GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.excludesFile GIT_CONFIG_VALUE_0="$RUNNER_TEMP/lou-lib-tests.ignore" \
+            bash tools/lou-tests.sh
       - name: Host tests
         working-directory: base
         run: |
