@@ -7,6 +7,7 @@ and keeps nothing between requests.
 
 The formatter is in lou-lib from lou-24rc6, and the three bases answer `get config` from the release that pins it
 (L24-72). A build without it answers `??: config`, as stock MeshCore does.
+Eight core images leave it out for want of flash ([fork.md](fork.md)).
 
 ## The request
 

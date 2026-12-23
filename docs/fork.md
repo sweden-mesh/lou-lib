@@ -27,6 +27,11 @@ reporting ladder, upkeep, the owner's mesh clock, the retransmit rules and the f
 triggers (`NO_FORK_TRIGGER`, 1 296 B over with them): it still answers every test, it only cannot
 send one.
 
+From lou-24 eight images are built without `get config` (`NO_FORK_GET_CONFIG`, 2.6-3.1 KB): the
+Station G2 and G3 (`asarrc`, with and without logging), whose application partition is
+1 310 720 bytes, the RAK3x72, Tiny Relay and Wio-E5 `asrc`, and the Wio-E5 mini `asar`. They answer
+`??: config`, and every setting still answers its own `get`.
+
 An Observer node on an older image reaches the full image by its ordinary update, through an alias
 manifest: a node on `ar` or `rc` (up to lou-20) or `arrc` (lou-21) asks for its own combination
 and is given `asarrc`, and the feature it lacked starts switched off ([ota.md](ota.md), owner's
@@ -98,7 +103,8 @@ then one artifact, `candidate-<revision>`, with every image, every Observer imag
 manifest and its two aliases, and `SHA256SUMS`. It signs nothing and publishes nothing; the
 release step on the release host does both. Every pull request into a base's `main` and every
 push to it runs `.github/workflows/fork-pr.yml`: a compile of each combination on one ESP32 and
-one nRF52 board (`tools/ci-pr-plan.sh`), and in the Observer bases the XIAO S3 WIO image built
+one nRF52 board, on core also the eight boards with the least flash to spare, as a release builds them
+(`tools/ci-pr-plan.sh`), and in the Observer bases the XIAO S3 WIO image built
 as a release builds it, checked free of debug lines by `tools/check-quiet-image.sh`.
 Without any switch the image is the Observer repeater plus the fork's OTA channel.
 

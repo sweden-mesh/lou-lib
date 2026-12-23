@@ -1,6 +1,10 @@
 #include "GetConfig.h"
 #include <string.h>
 
+// For size, whatever the board's build says: the nRF52 core compiles with -Ofast, which puts Sink
+// and its crc loop into every field.
+#pragma GCC optimize("Os")
+
 // No printf: newlib-nano on the nRF52 boards prints neither floats nor 64-bit integers.
 
 namespace {

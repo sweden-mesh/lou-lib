@@ -165,6 +165,11 @@ NO_AT="${NO_AT-RAK_3x72_repeater-asrc Tiny_Relay_repeater-asrc wio-e5_repeater-a
 # the Wio-E5 mini's asar was 1 296 B over with them on lou-23 (staged writes, L23-1); 896 B free
 # without. It still answers every test.
 NO_TRIGGER="${NO_TRIGGER-wio-e5-mini_repeater-asar}"
+# Images `get config` (lou-24, L24-79) does not fit, built with NO_FORK_GET_CONFIG: it is 2.6-3.1 KB,
+# and lou-24 was over by 0.8 KB (Station G2), 2.4 KB (Station G3), 1.5 KB (the asrc images) and 2.3 KB
+# (the Wio-E5 mini's asar) with it. They answer `??: config`, as stock MeshCore, and the check then
+# reads one setting at a time.
+NO_GET_CONFIG="${NO_GET_CONFIG-Station_G2_repeater-asarrc Station_G2_logging_repeater-asarrc Station_G3_ESP32_repeater-asarrc Station_G3_ESP32_logging_repeater-asarrc RAK_3x72_repeater-asrc Tiny_Relay_repeater-asrc wio-e5_repeater-asrc wio-e5-mini_repeater-asar}"
 
 for combo in $COMBOS; do
   flags_for "$combo" >/dev/null || { echo "not a combination for $BASE: '$combo'" >&2; exit 2; }
@@ -207,6 +212,7 @@ for combo in $COMBOS; do
     case " $NO_FILTER " in *" $variant "*) extra="$extra -DNO_FORK_FILTER=1" ;; esac
     case " $NO_AT " in *" $variant "*) extra="$extra -DNO_FORK_AT=1" ;; esac
     case " $NO_TRIGGER " in *" $variant "*) extra="$extra -DNO_FORK_TRIGGER=1" ;; esac
+    case " $NO_GET_CONFIG " in *" $variant "*) extra="$extra -DNO_FORK_GET_CONFIG=1" ;; esac
     if [ $DRY -eq 1 ]; then
       if [ "$KIND" = companion ]; then
         echo "$env $combo flags='$flags$extra' version=$BASE_VERSION-$REV variant=$variant"
