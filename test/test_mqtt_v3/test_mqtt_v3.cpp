@@ -475,6 +475,40 @@ TEST(Mcc3Vectors, EveryAliveIsRebuiltAndOpens) {
   EXPECT_EQ(MCC3_ALIVE_RELAY, MCC3_ALIVE[2].flags & MCC3_ALIVE_RELAY);
 }
 
+// lou-23: a run is taken while 9 bytes or more are left, its answer cut to what is left after
+// its 9; with exactly 9 left one more run fits with an empty answer, with 8 it does not.
+TEST(Mcc3Alive, ARunIsTakenWhileNineBytesAreLeft) {
+  const Mcc3Keys node = nodeKeys(NODE, OWNER.pub), owner = ownerKeys(OWNER, NODE.pub);
+  const std::string version(31, 'v'), x40(40, 'x');
+  AtResult runs[AT_RESULTS_KEPT] = {};
+  const char* texts[AT_RESULTS_KEPT] = { x40.c_str(), "", "abc", "OK" };
+  for (uint8_t i = 0; i < AT_RESULTS_KEPT; i++) {
+    runs[i].id = 9 - i;
+    runs[i].ran = 1795000000u + i;
+    snprintf(runs[i].text, sizeof(runs[i].text), "%s", texts[i]);
+  }
+  const uint8_t nonce[MCC3_NONCE_LEN] = {0};
+  // 32 + 32 (version) + 1 (no region) + 1 + n (name) + 1 (count) = 67 + n; 160 - that = 93 - n.
+  // n = 26: 67 left, the first run takes 49, the second 9, the third finds exactly 9.
+  // n = 27: the third finds 8.
+  for (int n = 26; n <= 27; n++) {
+    SCOPED_TRACE(n);
+    const std::string name(n, 'N');
+    Mcc3Alive a = { 3, 1, 3600, 1795000000u, 7, 900, 10, 2, {0}, 0, version.c_str(), "", name.c_str(), 0 };
+    a.results = runs;
+    a.result_count = AT_RESULTS_KEPT;
+    char out[MCC3_ALIVE_B64 + 1];
+    mcc3BuildAlive(node.alive, nonce, &a, out, sizeof(out));
+    OpenedAlive o = openAlive(owner, out);
+    ASSERT_EQ("ok", o.outcome);
+    ASSERT_EQ(name, o.name);
+    ASSERT_EQ(n == 26 ? 3u : 2u, o.runs.size());
+    EXPECT_EQ(x40, o.runs[0]);
+    EXPECT_EQ("", o.runs[1]);
+    if (n == 26) EXPECT_EQ("", o.runs[2]);   // "abc" cut to the 0 bytes left
+  }
+}
+
 TEST(Mcc3Vectors, EveryRefusalGivesItsOutcome) {
   int by_node = 0, by_owner = 0;
   for (const Mcc3VecRefusal& v : MCC3_REFUSALS) {
