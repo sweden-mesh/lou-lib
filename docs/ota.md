@@ -142,6 +142,7 @@ without build numbers the commit hash, as upstream does. `ota check` says which:
 ```
 set ota.auto on            # default off
 set ota.check.hours 24     # 1-168
+set ota.mirror <base URL>  # default off; asked only when the channel fails (below)
 get ota                    # channel, auto, last check's result, whether an update is scheduled;
                            # the last update mode's result instead, once, when there is one
 ```
@@ -284,6 +285,52 @@ addresses in (`OTA_MANIFEST_BASE_URL`, `OTA_MANIFEST_BASE_STABLE_URL` and
 `tools/verify_ota_channel.py --expect prod --no-compat <image>`: an image without two different
 addresses, or baked for another repository than the base's, fails the build. Up to lou-20 the two
 addresses were the same.
+
+## A mirror, when the channel cannot be reached
+
+From lou-24 a node can be given a second place to fetch the same release from: a host its
+owner runs, for a network that blocks GitHub or a board with no heap left for GitHub's chain.
+
+```
+set ota.mirror http://10.0.0.5/lou   -> OK - mirror set, asked only when the channel fails; signed builds newer than this one only
+get ota.mirror                       -> > http://10.0.0.5/lou
+set ota.mirror off                   -> OK - no mirror: updates come from the channel only
+get ota                              -> > channel <release URL>, auto ..., mirror http://10.0.0.5/lou
+```
+
+The base is `http://` or `https://`, a host, at most 96 characters, with no `?`, `#` or space;
+anything else is refused with the usage line. It lives in its own file, `/otamirror`, so an
+image without the setting never reads it, and it is a setting like `ota.auto`: the command
+plane's deny list does not name it, so it travels as `set ...` does.
+
+- **The channel is always asked first.** The mirror is asked only when the channel's manifest
+  fetch fails (no connection, an HTTP status other than 200, or a body that does not parse),
+  and again, separately, only when the image download fails (no connection, a status, no
+  length, a short read). Never instead of the channel.
+- **The same file names.** The manifest is `<mirror>/<variant>.json`, the image
+  `<mirror>/<the file name at the end of the manifest's "file" URL>`. Copy a release's assets
+  into one directory, unchanged: the manifest's `file` still names GitHub, and its signatures
+  cover that text.
+- **http or https.** `http://` is fetched with a plain socket, `https://` over TLS with the same
+  certificate bundle as GitHub. The mirror must serve the files itself: a redirect from http
+  to https is not followed.
+- **The mirror is trusted with nothing.** Everything that makes an update safe runs unchanged
+  on a mirror's files: both signatures by the release key, the image's own variant and
+  features, the partition check, and the SHA-256 of the image before the slot is made bootable.
+  On top of that, from a mirror only a **later release** is taken, judged from the signed
+  version text alone: a higher revision, or within one revision a later candidate or the
+  release itself (`lou-23rc` < `lou-23rc2` < `lou-23`). The channel's own rule takes any other
+  hash within the same revision, and the build number it compares is not signed, so a mirror
+  could otherwise offer an earlier candidate back. A mirror's manifest that is not later is
+  answered `up to date: the mirror offers <build>, not a later release; not taken`
+  by `ota check` and `ota update` alike. Whoever runs the mirror can withhold an update,
+  never choose an older or a different build. An image with no revision in its version (a
+  local build) takes nothing from a mirror.
+- **Which host failed.** Every fetch failure names its host, and when both were tried, both:
+  `ERR: manifest HTTP -1 (github.com); mirror: manifest HTTP 404 (10.0.0.5)`. The same line is
+  the update-mode result that `get ota` shows.
+
+`OtaMirror.h` holds the rules, host-tested in `test_ota_mirror`.
 
 ## Cutting a release that nodes will take
 

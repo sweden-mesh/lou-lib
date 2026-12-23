@@ -1793,6 +1793,11 @@ TEST(Denylist, TheAutomaticUpdateSettingsTravelAndSoDoesTheUpdateItself) {
   EXPECT_TRUE(allowed("get ota.auto"));
   EXPECT_TRUE(allowed("ota check"));
   EXPECT_TRUE(allowed("ota update"));
+  // The mirror (L24-8) is a setting like ota.auto: what it serves is still checked against
+  // the release key and taken only when later.
+  EXPECT_TRUE(allowed("set ota.mirror http://10.0.0.5/lou"));
+  EXPECT_TRUE(allowed("set ota.mirror off"));
+  EXPECT_TRUE(allowed("get ota.mirror"));
 }
 
 // ---- the cross-check fixture for mccontrol (ar-11) ------------------------------------
