@@ -18,7 +18,9 @@ struct FakeFs : StagedFs {
 
   bool spend() { return budget-- > 0; }
   bool exists(const char* p) override { return files.count(p) > 0; }
+  int missing_removes = 0;   // ESP32's VFS logs an error for each of these
   bool remove(const char* p) override {
+    if (!files.count(p)) missing_removes++;
     if (!spend()) return false;
     return files.erase(p) > 0;
   }
@@ -113,7 +115,7 @@ TEST(StagedFile, APowerCutAtEveryStepLeavesTheOldOrTheNewCopy) {
     EXPECT_EQ(fs.files.size(), 1u) << "cut " << cut;
     if (done) { steps = cut; break; }
   }
-  EXPECT_GE(steps, 6);   // remove, create, 3 appends, rename, rename, remove: every one was cut
+  EXPECT_GE(steps, 5);   // create, appends, rename, rename, remove (no .tmp to remove): every one was cut
 }
 
 TEST(StagedFile, ACutAfterTheOldCopyMovedAsideReadsTheNewCopyFromTmp) {
@@ -374,4 +376,15 @@ TEST(StagedFile, TheCounterAfterARestoreFromBackupMovesForward50) {
 int main(int argc, char** argv) {
   ::testing::InitGoogleTest(&argc, argv);
   return RUN_ALL_TESTS();
+}
+
+TEST(StagedFile, SavesAndRemovesNeverAskToRemoveAFileThatIsNotThere) {
+  FakeFs fs;
+  auto a = bytes("first"), b = bytes("second");
+  ASSERT_TRUE(stagedWrite(&fs, "/cfg", a.data(), a.size()));
+  ASSERT_TRUE(stagedWrite(&fs, "/cfg", b.data(), b.size()));
+  stagedRemove(&fs, "/cfg");
+  stagedRemove(&fs, "/never");
+  EXPECT_EQ(fs.missing_removes, 0);
+  EXPECT_TRUE(fs.files.empty());
 }

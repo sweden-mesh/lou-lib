@@ -122,7 +122,7 @@ STAGED_SHARED bool stagedWrite(StagedFs* fs, const char* path, const uint8_t* pa
   tail[0] = (uint8_t)crc; tail[1] = (uint8_t)(crc >> 8); tail[2] = (uint8_t)(crc >> 16); tail[3] = (uint8_t)(crc >> 24);
   tail[4] = size[0]; tail[5] = size[1]; tail[6] = STAGED_MAGIC0; tail[7] = STAGED_MAGIC1;
 
-  fs->remove(tmp);
+  if (fs->exists(tmp)) fs->remove(tmp);   // ESP32's VFS logs an error for a missing file
   bool ok = fs->create(tmp);
   if (ok) {
     if (len > 0) fs->append(payload, len);
@@ -130,15 +130,15 @@ STAGED_SHARED bool stagedWrite(StagedFs* fs, const char* path, const uint8_t* pa
     ok = fs->finish();
   }
   if (!ok || stagedCheck(fs, tmp, NULL, 0, payload) != (int)len) {
-    fs->remove(tmp);
+    if (fs->exists(tmp)) fs->remove(tmp);
     return false;
   }
   if (fs->exists(path)) {
-    fs->remove(bak);                       // SPIFFS cannot rename onto an existing name
+    if (fs->exists(bak)) fs->remove(bak);                       // SPIFFS cannot rename onto an existing name
     if (!fs->rename(path, bak)) return false;
   }
   if (!fs->rename(tmp, path)) return false;  // the next read takes .tmp, which is whole
-  fs->remove(bak);
+  if (fs->exists(bak)) fs->remove(bak);
   return true;
 }
 
@@ -210,9 +210,9 @@ inline const char* stagedNote(StagedSource s) {
 // Removes every copy (a file read once and then dropped, as /txbudget).
 inline void stagedRemove(StagedFs* fs, const char* path) {
   char tmp[STAGED_PATH_MAX], bak[STAGED_PATH_MAX];
-  fs->remove(path);
-  if (stagedName(tmp, path, ".tmp")) fs->remove(tmp);
-  if (stagedName(bak, path, ".bak")) fs->remove(bak);
+  if (fs->exists(path)) fs->remove(path);
+  if (stagedName(tmp, path, ".tmp") && fs->exists(tmp)) fs->remove(tmp);
+  if (stagedName(bak, path, ".bak") && fs->exists(bak)) fs->remove(bak);
 }
 
 // The command counter after the settings came back from .bak: the lost save may have stored a
