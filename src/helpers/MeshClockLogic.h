@@ -16,20 +16,37 @@
 // The advert's signature already proves the node made the timestamp; the tag says that the
 // node is the owner's, and as the timestamp is inside it, it cannot be copied into another
 // advert. A node of the same owner then takes the advert's time: always while its own clock
-// was never set, and forward only, by more than MESH_CLOCK_STEP_SECS, once it is set. A clock
-// that is ahead comes back only by the owner's own signed `time` (L21-A13).
+// was never set, and forward only, by more than MESH_CLOCK_STEP_SECS, once it is set.
+//
+// A clock that is ahead comes back by the owner's own signed `time` (L21-A13), or (L24-11) from
+// an owner's node whose time is from a time server right now. Such a node makes the tag of every
+// advert with an odd timestamp under MESH_CLOCK_NTP_LABEL instead (meshClockNtpAdvert). Feat2 is
+// not free for it: auto-scope's fingerprint is there, and companions read it. A node ahead of
+// that advert by more than MESH_CLOCK_BACK_SECS takes its time, at most once in
+// MESH_CLOCK_BACK_WINDOW_MS. Images before lou-24 read the second tag as no tag: they still take
+// time from the even half of those adverts, and as they never make the second tag, nothing they
+// send can set a clock back.
+//
+// A set clock goes forward by more than MESH_CLOCK_FORWARD_SECS only from that tag too (L24-17,
+// operator 2026-12-22): with the plain tag the owner's fastest node set the time of all the others.
 #define MESH_CLOCK_LABEL       "mcc3/clock|"
+#define MESH_CLOCK_NTP_LABEL   "mcc3/clock-ntp|"
 #define MESH_CLOCK_FLOOR       1793491200UL   // 2026-11-01: before lou-21 was built, never set
 #define MESH_CLOCK_STEP_SECS   120
+#define MESH_CLOCK_BACK_SECS   600
+#define MESH_CLOCK_FORWARD_SECS  600
+#define MESH_CLOCK_BACK_WINDOW_MS  (60UL * 60UL * 1000UL)
 
 #define MESH_CLOCK_TAG_INPUT   (sizeof(MESH_CLOCK_LABEL) - 1 + 32 + 32 + 4)
+#define MESH_CLOCK_TAG_MAX     (sizeof(MESH_CLOCK_NTP_LABEL) - 1 + 32 + 32 + 4)
 
-// What the tag hashes, into `msg` (MESH_CLOCK_TAG_INPUT bytes); the caller takes SHA-256 of it
-// and the first two bytes, little-endian, are the tag.
+// What the tag hashes, into `msg` (MESH_CLOCK_TAG_MAX bytes); the caller takes SHA-256 of it
+// and the first two bytes, little-endian, are the tag. `ntp`: the time-server tag's input.
 static inline size_t meshClockTagInput(const uint8_t command_key[32], const uint8_t node_key[32],
-                                       uint32_t timestamp, uint8_t* msg) {
-  size_t at = sizeof(MESH_CLOCK_LABEL) - 1;
-  memcpy(msg, MESH_CLOCK_LABEL, at);
+                                       uint32_t timestamp, uint8_t* msg, bool ntp = false) {
+  const char* label = ntp ? MESH_CLOCK_NTP_LABEL : MESH_CLOCK_LABEL;
+  size_t at = strlen(label);
+  memcpy(msg, label, at);
   memcpy(&msg[at], command_key, 32); at += 32;
   memcpy(&msg[at], node_key, 32); at += 32;
   msg[at++] = (uint8_t)timestamp;
@@ -44,14 +61,56 @@ static inline bool meshClockOffers(uint32_t clock) {
   return clock >= MESH_CLOCK_FLOOR;
 }
 
+// Whether an advert with `stamp` gets the time-server tag: the time is from a server now, the
+// stamp is that time (not held above the clock, UpkeepLogic.h), and it is odd.
+static inline bool meshClockNtpAdvert(bool from_server, uint32_t stamp, uint32_t clock) {
+  return from_server && stamp == clock && (stamp & 1) != 0;
+}
+
 // The time to set from an advert of the same owner with `timestamp`, or 0 to keep the clock.
 // `build`: this image's build day (rtcBuildDayEpoch), 0 for none. A time that cannot be the present
 // is not taken: one owner node whose clock ran ahead (a companion in 2072, 2026-12-04) would
 // otherwise carry the owner's other nodes there, and none of them could be set back by hand.
-static inline uint32_t meshClockTake(uint32_t clock, uint32_t timestamp, uint32_t build = 0) {
+// `back`: a step back is due (meshClockBackDue); a set clock then also goes back, when it is
+// ahead by more than MESH_CLOCK_BACK_SECS. The caller takes a time behind its clock only from an
+// advert with the time-server tag.
+static inline uint32_t meshClockTake(uint32_t clock, uint32_t timestamp, uint32_t build = 0,
+                                     bool back = false) {
   if (timestamp < MESH_CLOCK_FLOOR || !rtcTimePlausible(timestamp, build)) return 0;
   if (clock < MESH_CLOCK_FLOOR) return timestamp;
-  return timestamp > clock + MESH_CLOCK_STEP_SECS ? timestamp : 0;
+  if (timestamp > clock + MESH_CLOCK_STEP_SECS) return timestamp;
+  return back && clock > timestamp + MESH_CLOCK_BACK_SECS ? timestamp : 0;
+}
+
+// Whether taking `take` (meshClockTake) needs the time-server tag: a step back, or a set clock
+// going forward by more than MESH_CLOCK_FORWARD_SECS. A clock never set takes either tag.
+static inline bool meshClockNeedsServer(uint32_t clock, uint32_t take) {
+  if (clock < MESH_CLOCK_FLOOR) return false;
+  return take < clock || take > clock + MESH_CLOCK_FORWARD_SECS;
+}
+
+// Whether an advert's Feat1 `tag` lets this node take its time: `plain` and `ntp` are the two tags
+// it would have from the owner's node. `server`: the step needs the time-server tag
+// (meshClockNeedsServer).
+static inline bool meshClockTagAccepted(uint16_t tag, uint16_t plain, uint16_t ntp, bool server) {
+  return tag == ntp || (!server && tag == plain);
+}
+
+// The last step back, owned by the caller: one in MESH_CLOCK_BACK_WINDOW_MS of uptime.
+struct MeshClockBack {
+  bool done;
+  uint32_t at_ms;
+  uint16_t times;
+};
+
+static inline bool meshClockBackDue(const MeshClockBack* back, uint32_t now_ms) {
+  return !back->done || now_ms - back->at_ms >= MESH_CLOCK_BACK_WINDOW_MS;
+}
+
+static inline void meshClockBackTaken(MeshClockBack* back, uint32_t now_ms) {
+  back->done = true;
+  back->at_ms = now_ms;
+  back->times++;
 }
 
 // The app data with the tag in Feat1 (flags bit 0x20, after the position when there is one),
