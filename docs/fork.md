@@ -107,8 +107,8 @@ one nRF52 board, on core also the eight boards with the least flash to spare, as
 (`tools/ci-pr-plan.sh`), and in the Observer bases the XIAO S3 WIO image built
 as a release builds it, checked free of debug lines by `tools/check-quiet-image.sh`.
 Every ESP32 image built is checked against the app slot of its own partition table
-(`tools/check_app_slot.py`), and again by `release-candidate.sh`: PlatformIO checks only the size in the
-board's file. Without any switch the image is the Observer repeater plus the fork's OTA channel.
+(`tools/check_app_slot.py`), and again by `release-candidate.sh`: PlatformIO's own
+check does not count every section. Without any switch the image is the Observer repeater plus the fork's OTA channel.
 
 ## Tests per combination
 

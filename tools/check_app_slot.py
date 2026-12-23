@@ -3,9 +3,8 @@
 
   tools/check_app_slot.py <image>-merged.bin ...
 
-PlatformIO checks an image against the size its board file names, which need not be the slot the
-image's own partition table gives it: three ESP32-C3 images went out up to 46 640 bytes too large
-(L24-79). A merged image holds both, the table at 0x8000 and the app from the first app slot to the end
+PlatformIO's own size check adds up a few named sections, not the image: on the ESP32-C3 it leaves out
+.eh_frame, about 100 KB, and three images went out up to 46 640 bytes too large (L24-79). A merged image holds both, the table at 0x8000 and the app from the first app slot to the end
 of the file. The app must fit the smallest app slot, since an update may write it to any of them.
 
 Prints one line per image that does not fit, or whose table cannot be read, and exits 1.

@@ -260,8 +260,8 @@ for combo in $COMBOS; do
     # `+lou` in its version, so the report shows which core every ESP32 image got (L22-X11).
     sed -nE 's/^ - framework-[A-Za-z0-9_-]+ @ ([^ ]+).*/\1/p' "$LOGS/$variant.log" | head -1 >> "$LOGS/$variant.size"
     cp out/"$env"-*.bin out/"$env"-*.uf2 out/"$env"-*.zip out/"$env"-*.hex "$OUT"/ 2>/dev/null || true
-    # The app must fit the slot its own partition table gives it, which PlatformIO does not check:
-    # it knows only the size in the board's file, on some the whole flash (L24-79).
+    # The app must fit the slot its own partition table gives it. PlatformIO's check does not count
+    # every section of the image (.eh_frame on the ESP32-C3, L24-79).
     for merged in out/"$env"-*-merged.bin; do
       [ -e "$merged" ] || continue
       python3 "$TOOLS/check_app_slot.py" "$merged" || failed="$failed $variant(app-slot)"
