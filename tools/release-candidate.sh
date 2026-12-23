@@ -23,7 +23,8 @@
 #
 # Refuses, before signing anything, a set that does not hold together: a file that is not
 # what SHA256SUMS says, an Observer image without its manifest or a manifest without its
-# image, a manifest not named for its variant, an image of another revision, an image baked
+# image, a manifest not named for its variant, an image of another revision, an ESP32 image
+# too large for the app slot of its own partition table (tools/check_app_slot.py), an image baked
 # for another OTA channel than this repository's (tools/verify_ota_channel.py --repo, on every
 # Observer image and every image that carries a channel tag: Observer and gdpr images have the
 # same names, and sig2 does not cover the lineage), or an Observer
@@ -77,6 +78,8 @@ done
 # The channel each image is baked for must be this repository's: a node that takes an image
 # baked for another channel follows that one from then on, until a cable.
 merged=$(ls | grep -- '-merged\.bin$' || true)
+# A merged image carries its partition table: the app must fit its slot (L24-79).
+[ -z "$merged" ] || "$PY" "$TOOLS/check_app_slot.py" $merged >&2 || fail "an image above does not fit its app slot"
 baked=$( { echo "$images" | grep '_observer_mqtt-.*\.bin$' || true; grep -la 'ota-base-' $images $merged || true; } | sort -u)
 if [ -n "$baked" ]; then
   "$PY" "$TOOLS/verify_ota_channel.py" --repo "$REPO" --expect prod --no-compat $baked >&2 \

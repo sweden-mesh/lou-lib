@@ -9,6 +9,7 @@
 # - the companion images are files of the release, and not rows of firmware-index.json;
 # - the index lists exactly the repeater images;
 # - a companion image of another revision is refused, as any image is;
+# - an ESP32 image larger than the app slot of its own partition table is refused (L24-79);
 # - a relative -k key path is resolved against the caller's working directory (L24-68);
 # - an Observer image is released to the repository whose channel it carries, and refused for
 #   another one (Observer and gdpr images have the same names).
@@ -29,6 +30,13 @@ make_candidate() {
   rm -rf "$W/cand" "$W/out"; mkdir -p "$W/cand"
   (cd "$W/cand" && for f in "$@"; do printf '%s' "$f" > "$f"; done && sha256sum -- * > SHA256SUMS)
 }
+# A merged ESP32 image: a partition table with one app slot of 1 310 720 bytes, and an app of $2 bytes.
+make_merged() {
+  "$PY" -c 'import struct, sys
+table = b"\xaa\x50" + struct.pack("<BBII", 0, 16, 0x10000, 0x140000) + bytes(20)
+open(sys.argv[1], "wb").write((b"\xff" * 0x8000 + table).ljust(0x10000, b"\xff") + b"\xe9" * int(sys.argv[2]))' "$W/cand/$1" "$2"
+  (cd "$W/cand" && rm SHA256SUMS && sha256sum -- * > SHA256SUMS)
+}
 run() {   # [repository], default the Observer one
   PYTHON="$PY" bash "$TOOLS/release-candidate.sh" -c "$W/cand" -t v1.19.0-lou-99rc -k "$W/test.key" -o "$W/out" \
     -r "${1:-sweden-mesh/MeshCore-lou-observer}" 2>&1
@@ -37,12 +45,18 @@ fails=0
 bad() { echo "FAIL: $*"; fails=$((fails + 1)); }
 
 make_candidate "$CORE" "$COMP" "$COMPM"
+make_merged "$COMPM" 1310720
 out=$(run) || bad "a candidate with a companion image was refused: $out"
 for f in "$CORE" "$COMP" "$COMPM"; do
   [ -f "$W/out/$f" ] || bad "$f is not among the release's files"
 done
 rows=$("$PY" -c 'import json,sys; print(" ".join(sorted(r["file"] for r in json.load(open(sys.argv[1]))["images"])))' "$W/out/firmware-index.json" 2>/dev/null || true)
 [ "$rows" = "$CORE" ] || bad "firmware-index.json lists '$rows', not only the repeater image"
+
+make_merged "$COMPM" 1310721
+rm -rf "$W/out"
+if out=$(run); then bad "an image one byte over its app slot was accepted"; fi
+echo "$out" | grep -q "does not fit its app slot" || bad "the refusal of a too large image does not say why: $out"
 
 # A relative -k is the caller's: the script works inside the candidate, so it must not move.
 make_candidate "$CORE"
