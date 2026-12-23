@@ -1,0 +1,14 @@
+{
+ "version": "esp32s3-v1.19.0-lou-24-asarrc-1a2b3c4d",
+ "baseVersion": "v1.19.0",
+ "build": 0,
+ "fileName": "heltec_rc32_without_display_repeater_observer_mqtt-esp32s3-v1.19.0-lou-24-asarrc-1a2b3c4d.bin",
+ "sha256": "84e92eeb6275cfcd03590008213bd9efef3f38514c68ed78f1124664cdb457a1",
+ "partSig": "",
+ "variant": "heltec_rc32_without_display_repeater_observer_mqtt-ar",
+ "features": "ar",
+ "aliasOf": "heltec_rc32_without_display_repeater_observer_mqtt-asarrc",
+ "file": "https://github.com/sweden-mesh/MeshCore-lou-observer/releases/download/v1.19.0-lou-24/heltec_rc32_without_display_repeater_observer_mqtt-esp32s3-v1.19.0-lou-24-asarrc-1a2b3c4d.bin",
+ "sig": "7339d7282029d892235b10395e854517c5b5ee8785ede0c3239124cb90d3608a860a80b8d3d8fcabf600e5c7190d98f9ba105a54a318607378e5d6f4fec9e20b",
+ "sig2": "92dbfff602d4a4a7c36e9b31d61d01402bef1080540a4dcc70cc8be4f92637e0ff10676c4cc54c5625652ea3349becd4d41dd2cd25983037359c5abc5dc50102"
+}

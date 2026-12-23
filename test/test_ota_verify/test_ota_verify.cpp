@@ -4,6 +4,7 @@
 #include <gtest/gtest.h>
 #include <string>
 #include "helpers/OtaVerifyLogic.h"
+#include <ArduinoJson.h>
 
 static uint8_t R_PUB[32], R_PRV[64];
 static std::string R_PUB_HEX;
@@ -314,6 +315,100 @@ TEST(OtaAlias, AnRcNodesAliasIsSignedOverItsOwnNames) {
   EXPECT_EQ(OTA_COMBO_OTHER_VARIANT, otaManifestCombination(R_PUB_HEX.c_str(), SHA.c_str(), ver, file,
             "Heltec_v3_repeater_observer_mqtt-rc", "rc", s2.c_str(),
             "Heltec_v3_repeater_observer_mqtt-ar", "ar"));
+}
+
+// ---- the pointer set on the old channel (L24-38) --------------------------------------------
+// tools/manifest.py pointer copies a MeshCore-lou-observer release's manifests into
+// sweden-mesh/MeshCore-lou, whose releases/latest/download every lou-14 to lou-23rc2 Observer
+// node polls. Here each fixture the tool wrote (tools/test_manifest.py makes them again) is read
+// as such a node reads it: ArduinoJson 7.4.3, as those images link, and the fields copied into
+// the buffers ESP32ManifestOTA.cpp's otaCheck has at lou-23rc2 (c435adc0; OtaVerifyLogic.h is the
+// same file there), then the checks it makes in its order.
+struct NodeManifest {
+  char file_url[200] = {0}, avail_version[48] = {0};
+  char manifest_sha[OTA_SHA256_HEX_LEN + 1] = {0}, manifest_sig[OTA_SIG_HEX_LEN + 1] = {0};
+  char manifest_variant[96] = {0}, manifest_features[8] = {0}, manifest_sig2[OTA_SIG_HEX_LEN + 1] = {0};
+  int avail_build = -1;
+};
+
+static bool readLikeALou23rc2Node(const std::string& body, NodeManifest& n) {
+  JsonDocument doc;
+  if (deserializeJson(doc, body)) return false;
+  strncpy(n.file_url, doc["file"] | "", sizeof(n.file_url) - 1);
+  strncpy(n.avail_version, doc["version"] | "", sizeof(n.avail_version) - 1);
+  n.avail_build = doc["build"] | -1;
+  strncpy(n.manifest_sha, doc["sha256"] | "", sizeof(n.manifest_sha) - 1);
+  strncpy(n.manifest_sig, doc["sig"] | "", sizeof(n.manifest_sig) - 1);
+  strncpy(n.manifest_variant, doc["variant"] | "", sizeof(n.manifest_variant) - 1);
+  strncpy(n.manifest_features, doc["features"] | "", sizeof(n.manifest_features) - 1);
+  strncpy(n.manifest_sig2, doc["sig2"] | "", sizeof(n.manifest_sig2) - 1);
+  return n.file_url[0] != 0;
+}
+
+// otaCheck's verdict on a manifest for a node running own_version as own_variant/own_features:
+// signed, its own combination, and newer.
+static bool aLou23rc2NodeTakes(const NodeManifest& n, const char* own_version, const char* own_variant,
+                               const char* own_features) {
+  if (!otaManifestSignatureOk(R_PUB_HEX.c_str(), n.manifest_sha, n.avail_version, n.file_url, n.manifest_sig))
+    return false;
+  if (otaManifestCombination(R_PUB_HEX.c_str(), n.manifest_sha, n.avail_version, n.file_url, n.manifest_variant,
+                             n.manifest_features, n.manifest_sig2, own_variant, own_features) != OTA_COMBO_OK)
+    return false;
+  // the hash after the last '-' of each (ota_extractHash), equal on a shared prefix of 7 or more
+  auto hashOf = [](const char* s) {
+    std::string t(s);
+    if (t.size() > 4 && t.compare(t.size() - 4, 4, ".bin") == 0) t.resize(t.size() - 4);
+    return t.substr(t.rfind('-') + 1);
+  };
+  const std::string a = hashOf(n.file_url), c = hashOf(own_version);
+  const size_t m = a.size() < c.size() ? a.size() : c.size();
+  const bool hash_equal = m >= 7 && a.compare(0, m, c, 0, m) == 0;
+  return otaUpdateVerdict(own_version, n.avail_version, -1, n.avail_build, hash_equal) == OTA_NEWER;
+}
+
+#define POINTER_ENV "heltec_rc32_without_display_repeater_observer_mqtt"
+static const char* NEW_RELEASE = "https://github.com/sweden-mesh/MeshCore-lou-observer/releases/download/v1.19.0-lou-24/";
+
+TEST(OtaPointer, ALou23rc2NodeTakesThePointerToTheNewRepository) {
+  makeReleaseKey();
+  NodeManifest n;
+  ASSERT_TRUE(readLikeALou23rc2Node(readManifest("test/test_ota_verify/pointer-lou-24-example-asarrc.json"), n))
+      << "run from the repository root";
+  EXPECT_EQ(0, strncmp(n.file_url, NEW_RELEASE, strlen(NEW_RELEASE))) << n.file_url;
+  EXPECT_STREQ("esp32s3-v1.19.0-lou-24-asarrc-1a2b3c4d", n.avail_version);
+  EXPECT_TRUE(aLou23rc2NodeTakes(n, "esp32s3-v1.19.0-lou-23rc2-asarrc-c435adc", POINTER_ENV "-asarrc", "asarrc"));
+  // the image a lou-22 node runs, too; and another board's node refuses it
+  EXPECT_TRUE(aLou23rc2NodeTakes(n, "esp32s3-v1.19.0-lou-22-asarrc-0f3e2d1", POINTER_ENV "-asarrc", "asarrc"));
+  EXPECT_FALSE(aLou23rc2NodeTakes(n, "esp32s3-v1.19.0-lou-23rc2-asarrc-c435adc",
+                                  "Heltec_v3_repeater_observer_mqtt-asarrc", "asarrc"));
+  // a node already on the new build stays
+  EXPECT_FALSE(aLou23rc2NodeTakes(n, "esp32s3-v1.19.0-lou-24-asarrc-1a2b3c4d", POINTER_ENV "-asarrc", "asarrc"));
+}
+
+TEST(OtaPointer, AnOlderArNodeTakesItsAliasInThePointerSet) {
+  makeReleaseKey();
+  NodeManifest n;
+  ASSERT_TRUE(readLikeALou23rc2Node(readManifest("test/test_ota_verify/pointer-lou-24-example-alias-ar.json"), n));
+  EXPECT_TRUE(aLou23rc2NodeTakes(n, "esp32s3-v1.18.0-lou-20-ar-observer-9c6c0a0", POINTER_ENV "-ar", "ar"));
+  EXPECT_FALSE(aLou23rc2NodeTakes(n, "esp32s3-v1.18.0-lou-20-rc-observer-9c6c0a0", POINTER_ENV "-rc", "rc"));
+}
+
+// The tool refuses a field longer than the node's buffer (NODE_FIELD_MAX in manifest.py): a file
+// of 199 characters is read whole and verifies, one of 200 is cut and fails.
+TEST(OtaPointer, AFileLongerThanTheNodesBufferIsCutAndRefused) {
+  makeReleaseKey();
+  const std::string ver = "esp32s3-v1.19.0-lou-24-asarrc-1a2b3c4d";
+  for (size_t len : {(size_t)199, (size_t)200}) {
+    std::string file = std::string(NEW_RELEASE);
+    file += std::string(len - file.size() - 4, 'x') + ".bin";
+    ASSERT_EQ(len, file.size());
+    std::string body = "{\"file\": \"" + file + "\", \"version\": \"" + ver + "\", \"sha256\": \"" + SHA +
+                       "\", \"sig\": \"" + signManifest(SHA, ver, file) + "\"}";
+    NodeManifest n;
+    ASSERT_TRUE(readLikeALou23rc2Node(body, n));
+    EXPECT_EQ(len == 199, otaManifestSignatureOk(R_PUB_HEX.c_str(), n.manifest_sha, n.avail_version, n.file_url,
+                                                 n.manifest_sig)) << len;
+  }
 }
 
 int main(int argc, char** argv) {

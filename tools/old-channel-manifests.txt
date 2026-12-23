@@ -1,0 +1,161 @@
+# Every OTA manifest name a lou-14 to lou-23rc2 Observer node can poll on the old channel,
+# sweden-mesh/MeshCore-lou (releases/latest/download, and releases/download/beta from lou-21):
+# the .json assets of each of its releases below, firmware-index.json left out. A node polls
+# <env>-<features>.json for its own image, which is in the release it came from, so this is
+# the whole set. `manifest.py pointer` fails when a pointer set misses one of them (L24-38).
+# Read 2026-12-23, by:
+#   for t in $(gh release list -R sweden-mesh/MeshCore-lou -L 100 --json tagName -q '.[].tagName'); do
+#     gh release view "$t" -R sweden-mesh/MeshCore-lou --json assets -q '.assets[].name' | grep '\.json$'
+#   done | grep -v '^firmware-index.json$' | sort -u
+# The releases with no manifests (esp32-core-*) are left out. The old channel takes no new image,
+# so the list does not grow.
+release v1.17.1-lou-14
+release v1.18.0-lou-15
+release v1.18.0-lou-16
+release v1.18.0-lou-17
+release v1.18.0-lou-18
+release v1.18.0-lou-20
+release v1.18.0-lou-21rc
+release v1.18.0-lou-21
+release v1.19.0-lou-22rc
+release v1.19.0-lou-22rc2
+release v1.19.0-lou-22
+release v1.19.0-lou-23rc
+release v1.19.0-lou-23rc2
+release beta
+Ebyte_EoRa-S3_repeater_observer_mqtt-ar.json
+Ebyte_EoRa-S3_repeater_observer_mqtt-arrc.json
+Ebyte_EoRa-S3_repeater_observer_mqtt-asarrc.json
+Ebyte_EoRa-S3_repeater_observer_mqtt-rc.json
+Heltec_E213_repeater_observer_mqtt-ar.json
+Heltec_E213_repeater_observer_mqtt-arrc.json
+Heltec_E213_repeater_observer_mqtt-asarrc.json
+Heltec_E213_repeater_observer_mqtt-rc.json
+Heltec_E290_repeater_observer_mqtt-ar.json
+Heltec_E290_repeater_observer_mqtt-arrc.json
+Heltec_E290_repeater_observer_mqtt-asarrc.json
+Heltec_E290_repeater_observer_mqtt-rc.json
+heltec_rc32_repeater_observer_mqtt-ar.json
+heltec_rc32_repeater_observer_mqtt-arrc.json
+heltec_rc32_repeater_observer_mqtt-asarrc.json
+heltec_rc32_repeater_observer_mqtt-rc.json
+heltec_rc32_without_display_repeater_observer_mqtt-ar.json
+heltec_rc32_without_display_repeater_observer_mqtt-arrc.json
+heltec_rc32_without_display_repeater_observer_mqtt-asarrc.json
+heltec_rc32_without_display_repeater_observer_mqtt-rc.json
+Heltec_T190_repeater_observer_mqtt-ar.json
+Heltec_T190_repeater_observer_mqtt-arrc.json
+Heltec_T190_repeater_observer_mqtt-asarrc.json
+Heltec_T190_repeater_observer_mqtt-rc.json
+heltec_tracker_v1_1_repeater_observer_mqtt-ar.json
+heltec_tracker_v1_1_repeater_observer_mqtt-arrc.json
+heltec_tracker_v1_1_repeater_observer_mqtt-asarrc.json
+heltec_tracker_v1_1_repeater_observer_mqtt-rc.json
+heltec_tracker_v2_repeater_observer_mqtt-ar.json
+heltec_tracker_v2_repeater_observer_mqtt-arrc.json
+heltec_tracker_v2_repeater_observer_mqtt-asarrc.json
+heltec_tracker_v2_repeater_observer_mqtt-rc.json
+Heltec_v2_repeater_observer_mqtt-ar.json
+Heltec_v2_repeater_observer_mqtt-arrc.json
+Heltec_v2_repeater_observer_mqtt-asarrc.json
+Heltec_v2_repeater_observer_mqtt-rc.json
+Heltec_v3_repeater_observer_mqtt-ar.json
+Heltec_v3_repeater_observer_mqtt-arrc.json
+Heltec_v3_repeater_observer_mqtt-asarrc.json
+Heltec_v3_repeater_observer_mqtt-rc.json
+heltec_v4_expansionkit_repeater_observer_mqtt-ar.json
+heltec_v4_expansionkit_repeater_observer_mqtt-arrc.json
+heltec_v4_expansionkit_repeater_observer_mqtt-asarrc.json
+heltec_v4_expansionkit_repeater_observer_mqtt-rc.json
+heltec_v4_r8_repeater_observer_mqtt-ar.json
+heltec_v4_r8_repeater_observer_mqtt-arrc.json
+heltec_v4_r8_repeater_observer_mqtt-asarrc.json
+heltec_v4_r8_repeater_observer_mqtt-rc.json
+heltec_v4_r8_tft_portrait_repeater_observer_mqtt-ar.json
+heltec_v4_r8_tft_portrait_repeater_observer_mqtt-arrc.json
+heltec_v4_r8_tft_portrait_repeater_observer_mqtt-asarrc.json
+heltec_v4_r8_tft_portrait_repeater_observer_mqtt-rc.json
+heltec_v4_r8_tft_repeater_observer_mqtt-ar.json
+heltec_v4_r8_tft_repeater_observer_mqtt-arrc.json
+heltec_v4_r8_tft_repeater_observer_mqtt-asarrc.json
+heltec_v4_r8_tft_repeater_observer_mqtt-rc.json
+heltec_v4_repeater_observer_mqtt-ar.json
+heltec_v4_repeater_observer_mqtt-arrc.json
+heltec_v4_repeater_observer_mqtt-asarrc.json
+heltec_v4_repeater_observer_mqtt-rc.json
+Heltec_Wireless_Paper_repeater_observer_mqtt-ar.json
+Heltec_Wireless_Paper_repeater_observer_mqtt-arrc.json
+Heltec_Wireless_Paper_repeater_observer_mqtt-asarrc.json
+Heltec_Wireless_Paper_repeater_observer_mqtt-rc.json
+Heltec_Wireless_Tracker_repeater_observer_mqtt-ar.json
+Heltec_Wireless_Tracker_repeater_observer_mqtt-arrc.json
+Heltec_Wireless_Tracker_repeater_observer_mqtt-asarrc.json
+Heltec_Wireless_Tracker_repeater_observer_mqtt-rc.json
+Heltec_WSL3_repeater_observer_mqtt-ar.json
+Heltec_WSL3_repeater_observer_mqtt-arrc.json
+Heltec_WSL3_repeater_observer_mqtt-asarrc.json
+Heltec_WSL3_repeater_observer_mqtt-rc.json
+LilyGo_T3S3_sx1262_repeater_observer_mqtt-ar.json
+LilyGo_T3S3_sx1262_repeater_observer_mqtt-arrc.json
+LilyGo_T3S3_sx1262_repeater_observer_mqtt-asarrc.json
+LilyGo_T3S3_sx1262_repeater_observer_mqtt-rc.json
+LilyGo_T3S3_sx1276_repeater_observer_mqtt-ar.json
+LilyGo_T3S3_sx1276_repeater_observer_mqtt-arrc.json
+LilyGo_T3S3_sx1276_repeater_observer_mqtt-asarrc.json
+LilyGo_T3S3_sx1276_repeater_observer_mqtt-rc.json
+LilyGo_TBeam_1W_repeater_observer_mqtt-ar.json
+LilyGo_TBeam_1W_repeater_observer_mqtt-arrc.json
+LilyGo_TBeam_1W_repeater_observer_mqtt-asarrc.json
+LilyGo_TBeam_1W_repeater_observer_mqtt-rc.json
+LilyGo_TETH_Elite_sx1262_repeater_observer_mqtt-ar.json
+LilyGo_TETH_Elite_sx1262_repeater_observer_mqtt-arrc.json
+LilyGo_TETH_Elite_sx1262_repeater_observer_mqtt-asarrc.json
+LilyGo_TETH_Elite_sx1262_repeater_observer_mqtt-rc.json
+meshnology_w12_repeater_observer_mqtt-ar.json
+meshnology_w12_repeater_observer_mqtt-arrc.json
+meshnology_w12_repeater_observer_mqtt-asarrc.json
+meshnology_w12_repeater_observer_mqtt-rc.json
+RAK_3112_repeater_observer_mqtt-ar.json
+RAK_3112_repeater_observer_mqtt-arrc.json
+RAK_3112_repeater_observer_mqtt-asarrc.json
+RAK_3112_repeater_observer_mqtt-rc.json
+Station_G2_repeater_observer_mqtt-ar.json
+Station_G2_repeater_observer_mqtt-arrc.json
+Station_G2_repeater_observer_mqtt-asarrc.json
+Station_G2_repeater_observer_mqtt-rc.json
+Station_G3_ESP32_r2_repeater_observer_mqtt-ar.json
+Station_G3_ESP32_r2_repeater_observer_mqtt-arrc.json
+Station_G3_ESP32_r2_repeater_observer_mqtt-asarrc.json
+Station_G3_ESP32_r2_repeater_observer_mqtt-rc.json
+Station_G3_ESP32_repeater_observer_mqtt-ar.json
+Station_G3_ESP32_repeater_observer_mqtt-arrc.json
+Station_G3_ESP32_repeater_observer_mqtt-asarrc.json
+Station_G3_ESP32_repeater_observer_mqtt-rc.json
+T_Beam_S3_Supreme_SX1262_repeater_observer_mqtt-ar.json
+T_Beam_S3_Supreme_SX1262_repeater_observer_mqtt-arrc.json
+T_Beam_S3_Supreme_SX1262_repeater_observer_mqtt-asarrc.json
+T_Beam_S3_Supreme_SX1262_repeater_observer_mqtt-rc.json
+Tbeam_SX1262_repeater_observer_mqtt-ar.json
+Tbeam_SX1262_repeater_observer_mqtt-arrc.json
+Tbeam_SX1262_repeater_observer_mqtt-asarrc.json
+Tbeam_SX1262_repeater_observer_mqtt-rc.json
+Tbeam_SX1276_repeater_observer_mqtt-ar.json
+Tbeam_SX1276_repeater_observer_mqtt-arrc.json
+Tbeam_SX1276_repeater_observer_mqtt-asarrc.json
+Tbeam_SX1276_repeater_observer_mqtt-rc.json
+ThinkNode_M7_repeater_observer_mqtt-ar.json
+ThinkNode_M7_repeater_observer_mqtt-arrc.json
+ThinkNode_M7_repeater_observer_mqtt-asarrc.json
+ThinkNode_M7_repeater_observer_mqtt-rc.json
+Waveshare_S3_LR1121_repeater_observer_mqtt-ar.json
+Waveshare_S3_LR1121_repeater_observer_mqtt-arrc.json
+Waveshare_S3_LR1121_repeater_observer_mqtt-asarrc.json
+Waveshare_S3_LR1121_repeater_observer_mqtt-rc.json
+Xiao_S3_repeater_observer_mqtt-ar.json
+Xiao_S3_repeater_observer_mqtt-arrc.json
+Xiao_S3_repeater_observer_mqtt-asarrc.json
+Xiao_S3_repeater_observer_mqtt-rc.json
+Xiao_S3_WIO_repeater_observer_mqtt-ar.json
+Xiao_S3_WIO_repeater_observer_mqtt-arrc.json
+Xiao_S3_WIO_repeater_observer_mqtt-asarrc.json
+Xiao_S3_WIO_repeater_observer_mqtt-rc.json
