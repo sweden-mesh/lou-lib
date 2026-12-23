@@ -59,6 +59,9 @@ jobs:
           sed -i -E 's|^([[:space:]]*lou = ).*$|\1symlink://../lou-lib|' platformio.ini
           grep -n '^[[:space:]]*lou = ' platformio.ini
           grep -q '^[[:space:]]*lou = symlink://../lou-lib$' platformio.ini
+          # A base that pins lou-lib by git URL finds a local lou-lib, for tools/lou-tests.sh and
+          # tools/lou-tool.sh, only through this override.
+          printf '[lou]\nlib = symlink://../lou-lib\n' > platformio.local.ini
       - &python
         uses: actions/setup-python@v6
         with:
