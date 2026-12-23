@@ -25,6 +25,15 @@ BASE_URL = "https://github.com/sweden-mesh/MeshCore-lou/releases/download/v1.18.
 TEST_SEED = bytes(range(0x40, 0x60)).hex()
 TEST_PUB = "2543B92FF1095511476ADC8369DB6DDC933665A11978DDA1404EE1066CA9559D"
 FIXTURE_IMAGE = b"a firmware image, lou-21 arrc\n"
+REPO = "sweden-mesh/MeshCore-lou-observer"
+OTHER = "sweden-mesh/MeshCore-lou-gdpr"
+
+
+def channel_tags(repo):
+    """The OTA channel tags an Observer image built for repo carries (OtaChannel.h)."""
+    prod = f"https://github.com/{repo}/releases/latest/download"
+    return (f"ota-base-native:{prod}\0ota-base-stable:{prod}\0"
+            f"ota-base-dev:https://github.com/{repo}/releases/download/beta\0").encode()
 
 
 def run(*args, ok=True):
@@ -58,11 +67,14 @@ class Case(unittest.TestCase):
     def path(self, name):
         return os.path.join(self.d, name)
 
-    def image(self, features, env=ENV, where=None, rev="lou-21"):
-        """An image file as build.sh names it; it carries the key, as a real one does."""
+    def image(self, features, env=ENV, where=None, rev="lou-21", repo=REPO):
+        """An image file as build.sh names it; it carries the key, as a real one does, and an
+        Observer image the OTA channel of repo."""
         name = f"{env}-esp32s3-v1.18.0-{rev}-{features}-{HASH}.bin"
         with open(os.path.join(where or self.d, name), "wb") as f:
             f.write(f"image {env} {features} {self.pub}\n".encode())
+            if env.endswith("_observer_mqtt"):
+                f.write(channel_tags(repo))
         return name
 
     def unsigned(self, features, env=ENV, where=None):
@@ -259,11 +271,14 @@ class Release(Case):
         with open(os.path.join(cand, "SHA256SUMS"), "w") as f:
             subprocess.run(["sha256sum", *names], cwd=cand, stdout=f, check=True)
 
-    def release(self, cand):
+    def release(self, cand, *repo, **env):
+        """repo: the -r arguments (default -r REPO); env: what the caller's environment holds
+        (no repository at all unless given)."""
+        clean = {k: v for k, v in os.environ.items() if k not in ("LOU_OTA_REPO", "GITHUB_REPOSITORY", "LOU_BASE")}
         return subprocess.run(
             ["bash", os.path.join(ROOT, "tools", "release-candidate.sh"), "-c", cand, "-t", "v1.18.0-lou-21",
-             "-k", self.key, "-o", self.path("release")],
-            capture_output=True, text=True, env=dict(os.environ, PYTHON=sys.executable))
+             "-k", self.key, "-o", self.path("release"), *(repo if repo or env else ("-r", REPO))],
+            capture_output=True, text=True, env=dict(clean, PYTHON=sys.executable, **env))
 
     def test_one_observer_image_is_released_with_three_manifests(self):
         r = self.release(self.candidate())
@@ -279,6 +294,9 @@ class Release(Case):
                          [f"{ENV}-ar.json", f"{ENV}-arrc.json", f"{ENV}-rc.json", "firmware-index.json"])
         index = os.path.join(out, "firmware-index.json")
         self.assertEqual(run("verify-index", index, self.pub).returncode, 0)
+        self.assertEqual((load(index)["repo"], load(index)["lineage"]), (REPO, "observer"))
+        self.assertIn(f"https://github.com/{REPO}/releases/download/v1.18.0-lou-21/{image}",
+                      load(os.path.join(out, f"{ENV}-arrc.json"))["file"])
         rows = {r["file"]: r for r in load(index)["images"]}
         self.assertEqual(rows[image]["manifest"], f"{ENV}-arrc.json")
         self.assertEqual(rows[image]["manifests"], [f"{ENV}-arrc.json", f"{ENV}-ar.json", f"{ENV}-rc.json"])
@@ -336,6 +354,68 @@ class Release(Case):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("0 signed manifests, 0 of them aliases", r.stdout)
 
+
+    def test_an_image_baked_for_another_repositorys_channel_is_refused(self):
+        r = self.release(self.candidate(), "-r", OTHER)
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn(f"baked for another OTA channel than {OTHER}'s", r.stderr)
+        self.assertIn(f"expected [https://github.com/{OTHER}/releases/latest/download]", r.stderr)
+        self.assertFalse(os.path.exists(self.path("release")))
+
+    def test_an_observer_image_with_no_channel_or_another_in_its_merged_image_is_refused(self):
+        for case in ("no tags", "merged"):
+            with self.subTest(case):
+                self.tearDown()
+                self.setUp()
+                cand = self.candidate()
+                image = os.path.join(cand, f"{ENV}-esp32s3-v1.18.0-lou-21-arrc-{HASH}.bin")
+                if case == "no tags":
+                    with open(image, "wb") as f:
+                        f.write(f"image {self.pub}\n".encode())
+                else:
+                    with open(image.replace(".bin", "-merged.bin"), "wb") as f:
+                        f.write(b"boot" + channel_tags(OTHER))
+                self.sums(cand)
+                r = self.release(cand)
+                self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+                self.assertIn("baked for another OTA channel", r.stderr)
+
+    def test_a_core_image_that_carries_a_channel_is_checked_too(self):
+        cand = self.path("candidate-lou-21")
+        os.mkdir(cand)
+        name = self.image("ar", env="RAK_4631_repeater", where=cand)
+        with open(os.path.join(cand, name), "ab") as f:
+            f.write(channel_tags(REPO))
+        self.sums(cand)
+        r = self.release(cand, "-r", "sweden-mesh/MeshCore-lou-core")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("baked for another OTA channel", r.stderr)
+
+    def test_the_repository_is_the_callers(self):
+        """-r, else LOU_OTA_REPO, else GITHUB_REPOSITORY, else the LOU_OTA_REPO the base's
+        build.sh bakes; with none of them (core's build.sh names none) it asks for -r."""
+        for env, code in (({"GITHUB_REPOSITORY": REPO}, 0), ({"LOU_OTA_REPO": REPO}, 0), ({"LOU_BASE": "obs"}, 0),
+                          ({"GITHUB_REPOSITORY": OTHER}, 1), ({"LOU_BASE": "obs", "GITHUB_REPOSITORY": OTHER}, 1),
+                          ({"LOU_OTA_REPO": REPO, "GITHUB_REPOSITORY": OTHER}, 0), ({"LOU_BASE": "core"}, 2)):
+            with self.subTest(env):
+                self.tearDown()
+                self.setUp()
+                if "LOU_BASE" in env:   # a base directory with its build.sh
+                    base = self.path(env["LOU_BASE"])
+                    os.mkdir(base)
+                    with open(os.path.join(base, "build.sh"), "w") as f:
+                        f.write('  LOU_OTA_REPO="${LOU_OTA_REPO:-%s}"\n' % REPO if env["LOU_BASE"] == "obs" else "true\n")
+                    env = dict(env, LOU_BASE=base)
+                r = self.release(self.candidate(), **env)
+                self.assertEqual(r.returncode, code, r.stdout + r.stderr)
+                if code == 0:
+                    self.assertIn(f"to {REPO}:", r.stdout)
+                    self.assertEqual(load(self.path("release/firmware-index.json"))["repo"], REPO)
+                if code == 2:
+                    self.assertIn("give -r owner/name", r.stderr)
+        r = self.release(self.path("candidate-lou-21"), "-r", "no/such/repo")
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("must be owner/name", r.stderr)
 
 if __name__ == "__main__":
     unittest.main()

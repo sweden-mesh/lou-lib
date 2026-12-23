@@ -8,7 +8,7 @@ the release key is (TODO 22a rulings 15, 22; docs/ota.md).
     manifest.py candidate <candidate-dir>
     manifest.py sign <unsigned.json> <image.bin> <file-url> <release-key-file> <out.json>
     manifest.py verify <manifest.json> <release-pubkey-hex>
-    manifest.py index <release-dir> <tag> <base-url> <release-key-file>
+    manifest.py index <release-dir> <tag> <base-url> <release-key-file> [<owner/repo>]
     manifest.py verify-index <firmware-index.json> <release-pubkey-hex>
     manifest.py --pubkey <release-key-file>       prints the public key build.sh bakes in
     manifest.py --keygen <release-key-file>       makes a new key (refuses to overwrite)
@@ -244,12 +244,20 @@ def canonical(doc):
     return json.dumps(doc, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode("ascii")
 
 
-def index(release_dir, tag, base_url, key_file):
+def lineage(repo):
+    """observer, core or gdpr for sweden-mesh/MeshCore-lou-<lineage>; None for any other."""
+    name = repo.split("/")[-1]
+    return name[len("MeshCore-lou-"):].lower() if name.startswith("MeshCore-lou-") else None
+
+
+def index(release_dir, tag, base_url, key_file, repo=None):
     from Crypto.Signature import eddsa
     rows = index_rows(release_dir, base_url)
     if not rows:
         sys.exit(f"no images in {release_dir}")
     body = {"format": 1, "release": tag, "images": rows}
+    if repo:   # additive: readers of format 1 take the keys they know
+        body.update(repo=repo, lineage=lineage(repo))
     sig = eddsa.new(key_from_file(key_file), "rfc8032").sign(canonical(body)).hex()
     write(os.path.join(release_dir, "firmware-index.json"), dict(body, sig=sig))
     print(f"firmware-index.json: {len(rows)} images, signed")
@@ -302,7 +310,7 @@ def main(argv):
         return 0
     if len(argv) == 4 and argv[1] == "verify":
         return verify(*argv[2:])
-    if len(argv) == 6 and argv[1] == "index":
+    if len(argv) in (6, 7) and argv[1] == "index":
         index(*argv[2:])
         return 0
     if len(argv) == 4 and argv[1] == "verify-index":
