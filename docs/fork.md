@@ -58,8 +58,8 @@ by default.
 An image says which combination it is in its version, which `ver` reports and every status
 publish carries: `<mcu>-v1.18.0-lou-<nn>-<features>-<hash>`, for example
 `esp32s3-v1.18.0-lou-15-arrc-1a2b3c4d` -- the image file's name; inside an Observer image
-`build.sh` adds the base's own `-observer` before the hash (`forkFeaturesOfVersion` reads
-either). The revision
+`build.sh` adds the base's own tag before the hash, `-observer` in MeshCore-lou-observer and
+`-gdpr` in MeshCore-lou-gdpr (`forkFeaturesOfVersion` reads either). The revision
 `lou-<nn>` continues the `ar-<nn>` counter of the releases before the split.
 
 A combination is named by its codes run together in that fixed order: `as`, `ar`, `rc`, `asar`,

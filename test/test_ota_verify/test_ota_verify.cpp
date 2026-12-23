@@ -72,7 +72,7 @@ TEST(OtaVerify, TheHashIsComparedAsBytesWhateverTheCase) {
   EXPECT_FALSE(otaImageHashOk(digest, NULL));
 }
 TEST(OtaVerify, AManifestFromThePythonSignerVerifiesHere) {
-  // scripts/sign_manifest.py with seed 55x32 over sha256("a firmware image"), this
+  // The old fork's sign_manifest.py with seed 55x32 over sha256("a firmware image"), this
   // version and file: the release tooling and the node must agree on the bytes.
   const char* pub = "C6822637C7D310EC57627BE00BA259D253749F4AAF644470CFFBE53A35F73242";
   const char* sha = "8354d20f1a8ac4e9dd7b7a9dcba2a2be34a5ffbef65eeeb688885e00cc403810";
@@ -212,7 +212,7 @@ TEST(OtaNewer, TheRunningVersionIsComparedWhole) {
   EXPECT_STREQ("", tok);
 }
 
-// The manifest scripts/manifest.py signs, read back here: the release tooling and the
+// The manifest tools/manifest.py signs, read back here: the release tooling and the
 // node agree on both signed strings byte for byte. Signed with this suite's test key
 // (seed 40..5f), never the release key.
 static std::string jsonField(const std::string& doc, const std::string& key) {
@@ -252,7 +252,7 @@ TEST(OtaCombination, TheReleaseToolsManifestVerifiesOnTheNode) {
 }
 
 // ---- one full image per Observer board, and the alias its ar and rc nodes ask for (lou-21) --
-// The two manifests scripts/manifest.py writes for one arrc image (scripts/test_manifest.py
+// The two manifests tools/manifest.py writes for one arrc image (tools/test_manifest.py
 // makes them again and compares): its own, and the alias under the ar node's name. What the
 // node compares is unchanged, so a lou-20 ar image takes the alias and nothing else.
 

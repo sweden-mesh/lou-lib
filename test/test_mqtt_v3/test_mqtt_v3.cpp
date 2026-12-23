@@ -1,7 +1,7 @@
 // Host tests for mcc3 (src/helpers/MqttControlV3.h, lou-20): the control plane keyed by the
 // node and sealed to its owner, against the real rweather/Crypto and MeshCore's ed25519.
 // Runs in env:native_v2. The contract is mccontrol-spec's vectors, copied to
-// test/data/mcc3-vectors.json and turned into mcc3_vectors.h by scripts/mcc3-vectors.py:
+// test/data/mcc3-vectors.json and turned into mcc3_vectors.h by tools/mcc3-vectors.py:
 // every vector is rebuilt byte for byte from its inputs, every refusal gives its outcome.
 #include <gtest/gtest.h>
 #include <string>

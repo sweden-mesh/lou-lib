@@ -1,7 +1,7 @@
 // Host tests for the announce (src/helpers/MeshAliveLogic.h, lou-21): what a node without
 // Wi-Fi floods to its owner, and what an Observer node that hears it hands the command server. Part of the test_mqtt_v3 suite (env:native_v2, the real rweather/Crypto and MeshCore's
 // ed25519), whose main() runs these too. The vectors are test/data/malive-vectors.json, made
-// by scripts/malive-vectors.py in Python and turned into malive_vectors.h: every one is
+// by tools/malive-vectors.py in Python and turned into malive_vectors.h: every one is
 // rebuilt here byte for byte.
 #include <gtest/gtest.h>
 #include <string>

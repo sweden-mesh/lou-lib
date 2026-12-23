@@ -70,7 +70,7 @@ Tags are `lou-<nn>` and `lou-<nn>rc<n>`, the same numbers as the firmware releas
 
 ## What is here, and what stays in each base
 
-`src/helpers/` holds all 29 helpers of the fork's `src/helpers` list (`scripts/fork-files.txt`).
+`src/helpers/` holds all 31 helpers of the fork's `src/helpers` list (`scripts/fork-files.txt`).
 
 Helpers that differ between the bases stay in each base. Today that list is empty: on
 MeshCore-lou-core `4a4f6768` and MeshCore-lou-observer `aade183b`, `scripts/fork-check.sh` finds
