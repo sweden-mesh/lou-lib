@@ -1,7 +1,10 @@
 #pragma once
 
 #include <stddef.h>
+#include <stdio.h>
 #include <string.h>
+
+#include <helpers/UTF8Helpers.h>
 
 // Pure, dependency-free validators for the observer's CLI/web configuration
 // inputs. Factored out of CommonCLI_Observer.cpp so the exact logic the setters
@@ -57,6 +60,43 @@ static inline bool mqttNtpHostnameValid(const char* host) {
 // over-long submission up front instead of silently truncating it.
 static inline bool mqttValueFits(const char* s, size_t bufsize) {
   return s != NULL && bufsize > 0 && strlen(s) < bufsize;
+}
+
+// A Wi-Fi name is stored as the bytes it was typed in, and a phone or access
+// point names it in UTF-8. Bytes that are not UTF-8 will not match its name.
+static inline bool wifiSsidValidUtf8(const char* s) {
+  if (s == NULL) return false;
+  size_t len = strlen(s);
+  return mesh::validUtf8PrefixLength(s, len) == len;
+}
+
+// A name a terminal may show wrongly: anything outside printable ASCII, or a
+// trailing space nobody can see. Such a name is read back in hex as well.
+static inline bool wifiSsidNeedsHex(const char* s) {
+  if (s == NULL || s[0] == '\0') return false;
+  size_t len = strlen(s);
+  if (s[len - 1] == ' ') return true;
+  for (size_t i = 0; i < len; i++) {
+    unsigned char c = (unsigned char)s[i];
+    if (c < 0x20 || c > 0x7E) return true;
+  }
+  return false;
+}
+
+// The reply to `get wifi.ssid`: "> name", plus " (hex 61 c3 a4)" when the name
+// needs it. A 31-byte name takes 132 chars with its hex; out is truncated, never
+// overrun.
+static inline void wifiSsidFormatReply(const char* s, char* out, size_t out_size) {
+  if (out == NULL || out_size == 0) return;
+  if (s == NULL) s = "";
+  int n = snprintf(out, out_size, "> %s", s);
+  if (!wifiSsidNeedsHex(s)) return;
+  const char* sep = " (hex ";
+  for (const char* p = s; *p && n >= 0 && (size_t)n < out_size; p++) {
+    n += snprintf(out + n, out_size - n, "%s%02x", sep, (unsigned char)*p);
+    sep = " ";
+  }
+  if (n >= 0 && (size_t)n < out_size) snprintf(out + n, out_size - n, ")");
 }
 
 // Find a preset already assigned to another slot. The caller decides which

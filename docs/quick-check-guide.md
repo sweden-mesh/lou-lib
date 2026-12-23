@@ -104,7 +104,7 @@ get mqtt.presets
 ```
 
 - `get mqtt.iata` -> `> <IATA>` (or empty after `> `).
-- `get wifi.ssid` -> `> <ssid>`.
+- `get wifi.ssid` -> `> <ssid>`, followed by `(hex ..)` when the name has non-ASCII bytes or a trailing space.
 - `get mqttN.preset` -> `> <preset>` (`none`, `analyzer-us`, `analyzer-eu`, `meshat.se`,
   `mccontrol`, `custom`, ...). **This is what each slot holds.** A board without PSRAM runs
   slots 1-3 only; `mqtt4`-`mqtt6` there show what is stored, which does nothing.
