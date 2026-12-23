@@ -24,7 +24,16 @@ the check: the fork's images carry none, since nothing in their update path read
 
 With no poll URL (the fork has no polling channel) the poll tag is not checked.
 
-URLs default to the OTA_MANIFEST_BASE*_URL environment variables. Stdlib only.
+Each lou repository has its own channel (one per lineage): prod is
+https://github.com/<repo>/releases/latest/download and beta .../releases/download/beta.
+--repo owner/name sets the URLs from the repository; without it they come from the
+OTA_MANIFEST_BASE*_URL environment variables, else from LOU_OTA_REPO or GITHUB_REPOSITORY
+(the repository a workflow runs in). A --*-url option wins over all of these. So an image
+baked for another repository's channel is refused:
+
+  python3 tools/verify_ota_channel.py --repo sweden-mesh/MeshCore-lou-observer --expect prod --no-compat <image.bin>
+
+Stdlib only.
 """
 import argparse
 import os
@@ -33,6 +42,31 @@ import sys
 
 TAG_RE = re.compile(rb"ota-base-(native|stable|dev|poll):([\x21-\x7e]*)\x00")
 COMPAT_RE = re.compile(rb"ota-compat:([0-9]+(?:\+[a-z]+)*)\x00")
+REPO_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
+
+
+def channel_urls(repo):
+    """The prod and beta manifest bases of a lou repository (owner/name)."""
+    if not REPO_RE.match(repo or ""):
+        raise ValueError("repository must be owner/name, not %r" % repo)
+    return ("https://github.com/%s/releases/latest/download" % repo,
+            "https://github.com/%s/releases/download/beta" % repo)
+
+
+def resolve_urls(cli, repo, env):
+    """(native, stable, dev) for --expect prod/beta: --*-url, else --repo, else the
+    OTA_MANIFEST_BASE*_URL environment, else LOU_OTA_REPO or GITHUB_REPOSITORY."""
+    keys = ("native", "stable", "dev")
+    envs = {k: env.get(v) for k, v in zip(keys, ("OTA_MANIFEST_BASE_URL", "OTA_MANIFEST_BASE_STABLE_URL",
+                                                 "OTA_MANIFEST_BASE_DEV_URL"))}
+    if not repo and not any(envs.values()):
+        repo = env.get("LOU_OTA_REPO") or env.get("GITHUB_REPOSITORY")
+    if repo:
+        prod, beta = channel_urls(repo)
+        base = {"native": None, "stable": prod, "dev": beta}
+    else:
+        base = envs
+    return {k: cli.get(k) or base[k] for k in keys}
 
 
 def read_tags(data):
@@ -130,6 +164,53 @@ def self_test():
             failed += 1
             print("FAIL: %s" % name)
     cases += fork_cases
+    # Each lou repository bakes its own channel (L24-32): an image is checked against the
+    # repository it runs in, and one baked for another repository is refused.
+    def repo_blob(repo):
+        prod, beta = channel_urls(repo)
+        return COMPAT_RE.sub(b"", blob(prod, prod, beta))
+    OBS, GDPR, OLD = ("sweden-mesh/MeshCore-lou-observer", "sweden-mesh/MeshCore-lou-gdpr",
+                      "sweden-mesh/MeshCore-lou")
+    repo_cases = [
+        ("observer image passes for observer", repo_blob(OBS), OBS, True),
+        ("gdpr image passes for gdpr", repo_blob(GDPR), GDPR, True),
+        ("observer image fails for gdpr", repo_blob(OBS), GDPR, False),
+        ("gdpr image fails for observer", repo_blob(GDPR), OBS, False),
+        ("old MeshCore-lou image fails for observer", bare(D), OBS, False),
+    ]
+    for name, data, repo, ok in repo_cases:
+        u = resolve_urls({}, repo, {})
+        got = not check(data, "prod", u["native"] or u["stable"], u["stable"], u["dev"], compat=False)
+        if got != ok:
+            failed += 1
+            print("FAIL: %s" % name)
+    cases += repo_cases
+    prod, beta = channel_urls(OBS)
+    E = {"OTA_MANIFEST_BASE_URL": "https://e/v", "OTA_MANIFEST_BASE_STABLE_URL": "https://e/v",
+         "OTA_MANIFEST_BASE_DEV_URL": "https://e/beta/v"}
+    derive_cases = [
+        ("derived prod URL", channel_urls(OBS)[0] == "https://github.com/" + OBS + "/releases/latest/download"),
+        ("derived beta URL", channel_urls(OBS)[1] == "https://github.com/" + OBS + "/releases/download/beta"),
+        ("--repo wins over the URL environment", resolve_urls({}, OBS, E)["stable"] == prod),
+        ("URL environment wins over GITHUB_REPOSITORY",
+         resolve_urls({}, None, dict(E, GITHUB_REPOSITORY=OBS))["dev"] == "https://e/beta/v"),
+        ("GITHUB_REPOSITORY without URLs", resolve_urls({}, None, {"GITHUB_REPOSITORY": GDPR})["dev"]
+         == channel_urls(GDPR)[1]),
+        ("LOU_OTA_REPO before GITHUB_REPOSITORY",
+         resolve_urls({}, None, {"LOU_OTA_REPO": GDPR, "GITHUB_REPOSITORY": OBS})["stable"] == channel_urls(GDPR)[0]),
+        ("--stable-url wins over --repo", resolve_urls({"stable": "https://x/v"}, OBS, {})["stable"] == "https://x/v"),
+    ]
+    for bad in ("", "MeshCore-lou-observer", "a/b/c", "a b/c"):
+        try:
+            channel_urls(bad)
+            derive_cases.append(("refuses repository %r" % bad, False))
+        except ValueError:
+            derive_cases.append(("refuses repository %r" % bad, True))
+    for name, ok in derive_cases:
+        if not ok:
+            failed += 1
+            print("FAIL: %s" % name)
+    cases += derive_cases
     print("self-test: %d/%d passed" % (len(cases) - failed, len(cases)))
     return 1 if failed else 0
 
@@ -138,9 +219,10 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--expect", choices=("prod", "beta", "poll", "custom"))
     ap.add_argument("--bin-dir", default="out")
-    ap.add_argument("--native-url", default=os.environ.get("OTA_MANIFEST_BASE_URL"))
-    ap.add_argument("--stable-url", default=os.environ.get("OTA_MANIFEST_BASE_STABLE_URL"))
-    ap.add_argument("--dev-url", default=os.environ.get("OTA_MANIFEST_BASE_DEV_URL"))
+    ap.add_argument("--repo", help="owner/name: check against this repository's channel")
+    ap.add_argument("--native-url")
+    ap.add_argument("--stable-url")
+    ap.add_argument("--dev-url")
     ap.add_argument("--poll-url", default=os.environ.get("OTA_MANIFEST_BASE_POLL_URL"))
     ap.add_argument("--self-test", action="store_true")
     ap.add_argument("--no-compat", action="store_true", help="do not ask for an ota-compat tag")
@@ -151,6 +233,14 @@ def main():
         return self_test()
     if not args.expect:
         ap.error("--expect is required")
+    try:
+        urls = resolve_urls({"native": args.native_url, "stable": args.stable_url, "dev": args.dev_url},
+                            args.repo, os.environ)
+    except ValueError as e:
+        ap.error(str(e))
+    args.stable_url, args.dev_url = urls["stable"], urls["dev"]
+    # from a repository, the build's own channel is the one --expect names
+    args.native_url = urls["native"] or {"prod": urls["stable"], "beta": urls["dev"]}.get(args.expect)
     for opt in ("native_url", "stable_url", "dev_url", "poll_url"):
         if opt == "poll_url" and args.expect != "poll":
             continue   # the fork has no polling channel; its tag is checked only when named

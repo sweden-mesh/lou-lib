@@ -34,7 +34,7 @@
 # <env>-rc.json and <env>-arrc.json, and are answered with the full image. Images without the Observer bridge have no pull OTA, and
 # their OTA_VARIANT goes unused.
 #
-# An Observer image carries two update addresses: the latest full release, which it follows
+# An Observer image carries two update addresses of its own repository: the latest full release, which it follows
 # by default and as `ota branch prod`, and from lou-21 the release tagged beta, which
 # `ota branch beta` points it at, so a release can be taken by a few nodes before every node
 # is offered it. OTA_MANIFEST_BASE_URL, _STABLE_URL and _DEV_URL in the environment win. Each
@@ -100,10 +100,18 @@ echo "$REV" | grep -qE '^lou-[0-9]+(rc[0-9]*)?$' || { echo "revision must be lou
 [ "$KIND" = companion ] && VERSION_FILE=examples/companion_radio/MyMesh.h || VERSION_FILE=examples/simple_repeater/MyMesh.h
 BASE_VERSION=$(grep -m1 -oE 'FIRMWARE_VERSION +"v[0-9.]+"' "$VERSION_FILE" | grep -oE 'v[0-9.]+')
 
-# build.sh bakes these in; the first is its own default, named here to check the image by.
-export OTA_MANIFEST_BASE_URL="${OTA_MANIFEST_BASE_URL:-https://github.com/sweden-mesh/MeshCore-lou/releases/latest/download}"
-export OTA_MANIFEST_BASE_STABLE_URL="${OTA_MANIFEST_BASE_STABLE_URL:-$OTA_MANIFEST_BASE_URL}"
-export OTA_MANIFEST_BASE_DEV_URL="${OTA_MANIFEST_BASE_DEV_URL:-https://github.com/sweden-mesh/MeshCore-lou/releases/download/beta}"
+# build.sh bakes these in: the channel of the repository its build.sh names (LOU_OTA_REPO,
+# each lou repository its own), named here to check the image by. A core base has no pull OTA
+# and names none.
+LOU_OTA_REPO="${LOU_OTA_REPO:-$(sed -n 's/.*LOU_OTA_REPO:-\([^}"]*\)}.*/\1/p' build.sh | head -1)}"
+if [ -n "$LOU_OTA_REPO" ]; then
+  export LOU_OTA_REPO
+  export OTA_MANIFEST_BASE_URL="${OTA_MANIFEST_BASE_URL:-https://github.com/$LOU_OTA_REPO/releases/latest/download}"
+  export OTA_MANIFEST_BASE_STABLE_URL="${OTA_MANIFEST_BASE_STABLE_URL:-$OTA_MANIFEST_BASE_URL}"
+  export OTA_MANIFEST_BASE_DEV_URL="${OTA_MANIFEST_BASE_DEV_URL:-https://github.com/$LOU_OTA_REPO/releases/download/beta}"
+elif [ "$BASE" = observer ] && [ $DRY -eq 0 ] && [ -z "${OTA_MANIFEST_BASE_URL:-}" ]; then
+  echo "build.sh names no LOU_OTA_REPO: set it, or the OTA_MANIFEST_BASE*_URL variables" >&2; exit 2
+fi
 
 # The -D flags for a combination; the codes must be known and in the fixed order, so one
 # combination never has two names.
