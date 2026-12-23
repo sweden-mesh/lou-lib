@@ -10,6 +10,8 @@ the release key is (TODO 22a rulings 15, 22; docs/ota.md).
     manifest.py verify <manifest.json> <release-pubkey-hex>
     manifest.py index <release-dir> <tag> <base-url> <release-key-file> [<owner/repo>]
     manifest.py verify-index <firmware-index.json> <release-pubkey-hex>
+    manifest.py pointer <signed-release-dir> <out> <release-pubkey-hex> [--old <list>] [--online]
+                        [--tag <tag>]
     manifest.py --pubkey <release-key-file>       prints the public key build.sh bakes in
     manifest.py --keygen <release-key-file>       makes a new key (refuses to overwrite)
 
@@ -30,12 +32,28 @@ alias is refused unless it is for ar or rc, of an Observer board, and offers an 
 `candidate` says what does not hold together in a directory of images and unsigned
 manifests: a manifest not named for its variant, an Observer image without exactly one
 manifest of its own, or an arrc image that leaves the board's ar or rc nodes without one.
+
+`pointer` (L24-38) makes the pointer set for the old channel, sweden-mesh/MeshCore-lou, whose
+`releases/latest/download` every lou-14 to lou-23rc2 Observer node polls: the signed manifests of
+a MeshCore-lou-observer release, copied byte for byte, aliases included, and nothing else (no
+image, no firmware-index.json). A manifest's `file` is under its signature, so the copy served
+from the old repository sends the node to the image in the new one. Refused, with nothing
+written: a manifest that the release key did not sign (sig and sig2) or that is not named for
+its variant; a `file` outside `https://github.com/sweden-mesh/MeshCore-lou-observer/releases/
+download/<v…-lou-N>/`, the moving `beta` tag included; a field longer than an old node copies
+(it is cut, and the signature fails); a revision not above every old release's (a downgrade,
+which old nodes would not take); an image whose sha256 is not the manifest's, which does not
+carry the release key or is not baked for MeshCore-lou-observer's prod channel (checked on the
+image beside the manifests, or downloaded with --online); and a manifest name an old node polls
+(`--old`, default tools/old-channel-manifests.txt) that the set does not answer. It prints the
+`gh release create` it would run and never runs it.
 """
 import hashlib
 import json
 import os
 import re
 import secrets
+import shutil
 import sys
 
 FEATURE_TOKENS = ("as", "ar", "rc", "asar", "asrc", "arrc", "asarrc")
@@ -279,6 +297,161 @@ def verify_index(index_json, pub_hex):
     return 0
 
 
+# The old channel and the repository its pointers send nodes to (resplit plan, L24-38).
+OLD_CHANNEL_REPO = "sweden-mesh/MeshCore-lou"
+POINTER_REPO = "sweden-mesh/MeshCore-lou-observer"
+POINTER_FILE_RE = re.compile(r"^https://github\.com/" + re.escape(POINTER_REPO)
+                             + r"/releases/download/(?P<tag>[^/]+)/(?P<name>[^/]+)$")
+RELEASE_TAG_RE = re.compile(r"^(?P<base>v[0-9.]+)-lou-(?P<rev>\d+)(?P<rc>rc\d*)?$")
+# What a lou-14 to lou-23rc2 node copies each field into (ESP32ManifestOTA.cpp, otaCheck): a
+# longer one is cut, and the signature over it then fails on the node.
+NODE_FIELD_MAX = {"file": 199, "version": 47, "variant": 95, "features": 7,
+                  "sha256": 64, "sig": 128, "sig2": 128}
+OLD_CHANNEL_LIST = os.path.join(os.path.dirname(os.path.abspath(__file__)), "old-channel-manifests.txt")
+
+
+def revision_of(version):
+    """The lou revision a node reads from a version or a tag (otaRevisionOf), or -1."""
+    m = re.search(r"-lou-(\d+)", "-" + version)
+    return int(m.group(1)) if m else -1
+
+
+def read_old_channel(path):
+    """(releases, names): the `release <tag>` lines and the manifest names of the list."""
+    releases, names = [], set()
+    with open(path, encoding="utf-8") as f:
+        lines = f.read().splitlines()
+    for line in lines:
+        line = line.split("#", 1)[0].strip()
+        if line.startswith("release "):
+            releases.append(line.split()[1])
+        elif line:
+            names.add(line)
+    return releases, names
+
+
+def fetch(url):
+    """The bytes a node downloads from url (urllib follows GitHub's redirects)."""
+    import urllib.request
+    req = urllib.request.Request(url, headers={"User-Agent": "lou-lib-manifest-pointer"})
+    with urllib.request.urlopen(req, timeout=120) as r:
+        return r.read()
+
+
+def image_problems(name, data, m, pub_hex):
+    import verify_ota_channel as voc
+    problems = []
+    if hashlib.sha256(data).hexdigest() != m.get("sha256"):
+        problems.append(f"{name}: the image's sha256 is not the one its manifests sign")
+    if pub_hex.upper().encode() not in data:
+        problems.append(f"{name}: the image does not carry the release key {pub_hex[:12]}..., "
+                        "so a node that takes it can never verify the next one")
+    prod, beta = voc.channel_urls(POINTER_REPO)
+    for p in voc.check(data, "prod", prod, prod, beta, compat=False):
+        problems.append(f"{name}: not baked for {POINTER_REPO}'s prod channel ({p})")
+    return problems
+
+
+def pointer(release_dir, out, pub_hex, old_list=OLD_CHANNEL_LIST, online=False, tag=None):
+    """Exit 0 with the pointer set in out, 1 with each problem and nothing written."""
+    from Crypto.Signature import eddsa
+    if os.path.exists(out) and os.listdir(out):
+        sys.exit(f"{out} exists and is not empty")
+    releases, old_names = read_old_channel(old_list)
+    if not releases or not old_names:
+        sys.exit(f"{old_list} names no old release or no manifest")
+    floor = max(revision_of(t) for t in releases)
+    v = eddsa.new(eddsa.import_public_key(bytes.fromhex(pub_hex)), "rfc8032")
+    problems, manifests, tags, images = [], {}, set(), {}
+    for name in sorted(os.listdir(release_dir)):
+        if not name.endswith(".json") or name.endswith(".unsigned.json") or name == "firmware-index.json":
+            continue
+        try:
+            with open(os.path.join(release_dir, name), encoding="utf-8") as f:
+                m = json.load(f)
+        except ValueError:
+            problems.append(f"{name}: not JSON")
+            continue
+        if not isinstance(m, dict):
+            problems.append(f"{name}: not a manifest")
+            continue
+        manifests[name] = m
+        for field, most in NODE_FIELD_MAX.items():
+            if not isinstance(m.get(field), str) or len(m[field]) > most:
+                problems.append(f"{name}: no {field}, or longer than the {most} characters an old node reads")
+        if any(not isinstance(m.get(k), str) for k in ("sha256", "version", "file", "variant", "features")):
+            continue
+        try:
+            v.verify(f"{m['sha256']}|{m['version']}|{m['file']}".encode("ascii"), bytes.fromhex(m.get("sig", "")))
+            v.verify(f"{m['sha256']}|{m['version']}|{m['file']}|{m['variant']}|{m['features']}".encode("ascii"),
+                     bytes.fromhex(m.get("sig2", "")))
+        except (TypeError, ValueError):
+            problems.append(f"{name}: sig and sig2 are not both the release key's {pub_hex[:12]}...")
+        problem = check_names(m["variant"], m["features"], m["version"], m.get("aliasOf"))
+        if problem:
+            problems.append(f"{name}: {problem}")
+        if name != m["variant"] + ".json":
+            problems.append(f"{name} is for {m['variant']}: a node asks for its own name and refuses it")
+        f = POINTER_FILE_RE.match(m["file"])
+        if not f:
+            problems.append(f"{name}: file {m['file']} is not a release download of {POINTER_REPO}")
+            continue
+        t = RELEASE_TAG_RE.match(f.group("tag"))
+        if not t:
+            problems.append(f"{name}: file is under the tag {f.group('tag')}, not a versioned one (v…-lou-N): "
+                            "a moving tag such as beta changes the image under the signed hash")
+            continue
+        tags.add(f.group("tag"))
+        if f.group("name") != m.get("fileName"):
+            problems.append(f"{name}: file names {f.group('name')}, not its fileName {m.get('fileName')}")
+        if f"-{f.group('tag')}-" not in m["version"]:
+            problems.append(f"{name}: version {m['version']} is not of the release {f.group('tag')}")
+        if revision_of(m["version"]) <= floor:
+            problems.append(f"{name}: revision {revision_of(m['version'])} is not above the old channel's "
+                            f"lou-{floor}: a downgrade, which old nodes do not take")
+        images.setdefault(f.group("name"), (m["file"], m))
+    if not manifests:
+        problems.append(f"no signed manifests in {release_dir}")
+    if len(tags) > 1:
+        problems.append(f"the manifests name {len(tags)} releases: {', '.join(sorted(tags))}")
+    for name, (url, m) in sorted(images.items()):
+        local = os.path.join(release_dir, name)
+        if online:
+            try:
+                data = fetch(url)
+            except OSError as e:
+                problems.append(f"{name}: download failed ({e})")
+                continue
+        elif os.path.isfile(local):
+            with open(local, "rb") as f:
+                data = f.read()
+        else:
+            problems.append(f"{name}: not in {release_dir}; give the image or --online")
+            continue
+        problems += image_problems(name, data, m, pub_hex)
+    for missing in sorted(old_names - set(manifests)):
+        problems.append(f"{missing}: an old node polls it, and the pointer set does not answer it")
+    for p in problems:
+        print(p)
+    if problems:
+        print(f"REFUSED: {len(problems)} problems, nothing written")
+        return 1
+    os.makedirs(out, exist_ok=True)
+    for name in manifests:
+        shutil.copyfile(os.path.join(release_dir, name), os.path.join(out, name))
+    target = tags.pop()
+    tag = tag or target
+    aliases = sum(1 for m in manifests.values() if "aliasOf" in m)
+    print(f"{out}: {len(manifests)} pointer manifests ({aliases} aliases) to {POINTER_REPO} {target}, "
+          f"{len(images)} images checked{' online' if online else ''}; answers all {len(old_names)} names "
+          f"of {len(releases)} old releases")
+    final = RELEASE_TAG_RE.match(tag) and not RELEASE_TAG_RE.match(tag).group("rc")
+    print("not run: gh release create " + tag + f" -R {OLD_CHANNEL_REPO} --title '{tag} · pointer to "
+          f"{POINTER_REPO}' --notes 'Pointer manifests: the images are in {POINTER_REPO} {target}.' "
+          + ("--latest" if final else "--prerelease") + f" {out}/*.json")
+    return 0
+
+
 def write(out, manifest):
     with open(out, "w", encoding="utf-8") as f:
         json.dump(manifest, f, indent=1)
@@ -315,6 +488,16 @@ def main(argv):
         return 0
     if len(argv) == 4 and argv[1] == "verify-index":
         return verify_index(*argv[2:])
+    if len(argv) >= 5 and argv[1] == "pointer":
+        import argparse
+        ap = argparse.ArgumentParser(prog="manifest.py pointer")
+        for a in ("release_dir", "out", "pub_hex"):
+            ap.add_argument(a)
+        ap.add_argument("--old", default=OLD_CHANNEL_LIST)
+        ap.add_argument("--online", action="store_true")
+        ap.add_argument("--tag")
+        a = ap.parse_args(argv[2:])
+        return pointer(a.release_dir, a.out, a.pub_hex, a.old, a.online, a.tag)
     sys.exit(__doc__)
 
 

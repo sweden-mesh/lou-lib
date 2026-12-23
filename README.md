@@ -80,7 +80,8 @@ copy it back here to change it.
 ## Tools
 
 `tools/` holds the fork's scripts, once: the release manifests and their signing
-(`manifest.py`, `release-candidate.sh`, `check-release-candidate.sh`), the build plan
+(`manifest.py`, `release-candidate.sh`, `check-release-candidate.sh`), the pointer set for the
+old channel (`manifest.py pointer`, against `old-channel-manifests.txt`), the build plan
 (`build-matrix.sh`, `check-build-matrix.sh`, `ci-plan.sh`, `ci-pr-plan.sh`), the image checks
 (`verify_ota_channel.py`, `check-quiet-image.sh`), the upstream merge (`upstream-check.sh`), the
 stack checkers (`check_stack_frames.py`, `check_stack_chain.py`, `stack-allowlist.txt`), the
@@ -92,6 +93,7 @@ A base runs them through its `tools/lou-tool.sh`, which finds the lou-lib the ba
 ```sh
 tools/lou-tool.sh build-matrix.sh -n          # in a base: what this base would build
 tools/lou-tool.sh release-candidate.sh -c <candidate> -t <tag>
+python3 tools/manifest.py pointer <signed Observer release> <out> <release-pubkey-hex> [--online]
 ```
 
 A tool that works on a base (the build plan, `check_stack_frames.py`'s `--fork-files`) reads it

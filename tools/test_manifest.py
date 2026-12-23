@@ -10,6 +10,7 @@ test key (seed 40..5f), which test_ota_verify verifies them with on the node's s
 import hashlib
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -416,6 +417,264 @@ class Release(Case):
         r = self.release(self.path("candidate-lou-21"), "-r", "no/such/repo")
         self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
         self.assertIn("must be owner/name", r.stderr)
+
+POINTER_TAG = "v1.18.0-lou-24"
+LONG_ENV = "heltec_rc32_without_display_repeater_observer_mqtt"   # the longest Observer env at lou-24
+POINTER_FIXTURES = (("asarrc", "pointer-lou-24-example-asarrc.json"), ("ar", "pointer-lou-24-example-alias-ar.json"))
+
+
+class Pointer(Case):
+    """manifest.py pointer: the old channel's copy of a MeshCore-lou-observer release's manifests."""
+
+    def setUp(self):
+        super().setUp()
+        self.rel = self.path("release")
+        self.out = self.path("pointer")
+        self.old = self.path("old.txt")
+        with open(self.old, "w") as f:
+            f.write("# test\nrelease v1.18.0-lou-23rc2\nrelease beta\n")
+            f.write("".join(f"{ENV}-{x}.json\n" for x in ("ar", "rc", "arrc", "asarrc")))
+
+    def release(self, rev="lou-24", url=None, env=ENV, key=None, repo=REPO):
+        """A signed release as release-candidate.sh leaves one: the asarrc image, its manifest and
+        its three aliases, the merged image, firmware-index.json and SHA256SUMS."""
+        os.makedirs(self.rel, exist_ok=True)
+        name = self.image("asarrc", env=env, where=self.rel, rev=rev, repo=repo)
+        tag = f"v1.18.0-{rev}"
+        full = os.path.join(self.rel, f"{env}-asarrc.unsigned.json")
+        run("unsigned", os.path.join(self.rel, name), f"{env}-asarrc", "asarrc", name[len(env) + 1:-4],
+            "v1.18.0", "0", self.path("no.partsig"), full)
+        for old in ALIAS_OLD:
+            run("alias", full, old, os.path.join(self.rel, f"{env}-{old}.unsigned.json"))
+        for x in ("asarrc",) + ALIAS_OLD:
+            u = os.path.join(self.rel, f"{env}-{x}.unsigned.json")
+            run("sign", u, os.path.join(self.rel, name),
+                url or f"https://github.com/{REPO}/releases/download/{tag}/{name}", key or self.key,
+                os.path.join(self.rel, f"{env}-{x}.json"))
+            os.remove(u)
+        with open(os.path.join(self.rel, name.replace(".bin", "-merged.bin")), "wb") as f:
+            f.write(b"merged")
+        run("index", self.rel, tag, f"https://github.com/{REPO}/releases/download/{tag}", key or self.key, REPO)
+        with open(os.path.join(self.rel, "SHA256SUMS"), "w") as f:
+            f.write("not read\n")
+        return name
+
+    def pointer(self, *extra, ok=True):
+        return run("pointer", self.rel, self.out, self.pub, "--old", self.old, *extra, ok=ok)
+
+    def refused(self, r, why):
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn(why, r.stdout)
+        self.assertIn("REFUSED", r.stdout)
+        self.assertFalse(os.path.exists(self.out))
+
+    def edit(self, name, **fields):
+        p = os.path.join(self.rel, name)
+        manifest.write(p, dict(load(p), **fields))
+
+    def test_a_good_set_is_copied_byte_for_byte_and_nothing_else(self):
+        self.release()
+        r = self.pointer()
+        jsons = [n for n in os.listdir(self.rel) if n.endswith(".json") and n != "firmware-index.json"]
+        self.assertEqual(len(jsons), 4)
+        self.assertEqual(sorted(os.listdir(self.out)), sorted(jsons))   # ls out | grep -c json, and nothing else
+        for n in jsons:
+            with open(os.path.join(self.rel, n), "rb") as a, open(os.path.join(self.out, n), "rb") as b:
+                self.assertEqual(a.read(), b.read())
+            self.assertEqual(run("verify", os.path.join(self.out, n), self.pub).returncode, 0)
+        self.assertIn("4 pointer manifests (3 aliases)", r.stdout)
+        self.assertIn(f"not run: gh release create {POINTER_TAG} -R sweden-mesh/MeshCore-lou ", r.stdout)
+        self.assertIn("--latest", r.stdout)
+
+    def test_a_candidate_or_a_test_tag_is_printed_as_a_pre_release(self):
+        self.release(rev="lou-24rc1")
+        self.assertIn("--prerelease", self.pointer().stdout)
+        self.tearDown()
+        self.setUp()
+        self.release()
+        r = self.pointer("--tag", "pointer-test")
+        self.assertIn("gh release create pointer-test ", r.stdout)
+        self.assertIn("--prerelease", r.stdout)
+
+    def test_a_tampered_file_is_refused(self):
+        name = self.release()
+        self.edit(f"{ENV}-ar.json", file=f"https://github.com/{REPO}/releases/download/v1.18.0-lou-25/{name}")
+        self.refused(self.pointer(ok=False), f"{ENV}-ar.json: sig and sig2 are not both the release key's")
+
+    def test_an_unsigned_manifest_or_another_keys_is_refused(self):
+        self.release()
+        p = os.path.join(self.rel, f"{ENV}-rc.json")
+        m = load(p)
+        del m["sig"], m["sig2"]
+        manifest.write(p, m)
+        self.refused(self.pointer(ok=False), f"{ENV}-rc.json: sig and sig2 are not both")
+        self.tearDown()
+        self.setUp()
+        other = self.path("other.key")
+        run("--keygen", other)
+        self.release(key=other)
+        self.refused(self.pointer(ok=False), f"{ENV}-asarrc.json: sig and sig2 are not both")
+
+    def test_either_signature_alone_wrong_is_refused(self):
+        for field in ("sig", "sig2"):
+            with self.subTest(field):
+                self.tearDown()
+                self.setUp()
+                self.release()
+                self.edit(f"{ENV}-arrc.json", **{field: load(os.path.join(self.rel, f"{ENV}-ar.json"))["sig2"]})
+                self.refused(self.pointer(ok=False), f"{ENV}-arrc.json: sig and sig2 are not both")
+
+    def test_a_manifest_naming_another_repository_is_refused(self):
+        for repo in ("sweden-mesh/MeshCore-lou", OTHER, "the-louie/MeshCore-observer"):
+            with self.subTest(repo):
+                self.tearDown()
+                self.setUp()
+                name = f"{ENV}-esp32s3-v1.18.0-lou-24-asarrc-{HASH}.bin"
+                self.release(url=f"https://github.com/{repo}/releases/download/{POINTER_TAG}/{name}")
+                self.refused(self.pointer(ok=False), f"is not a release download of {REPO}")
+
+    def test_a_file_under_the_moving_beta_tag_is_refused(self):
+        name = f"{ENV}-esp32s3-v1.18.0-lou-24-asarrc-{HASH}.bin"
+        self.release(url=f"https://github.com/{REPO}/releases/download/beta/{name}")
+        self.refused(self.pointer(ok=False), "under the tag beta, not a versioned one")
+
+    def test_a_missing_old_manifest_name_is_refused(self):
+        self.release()
+        os.remove(os.path.join(self.rel, f"{ENV}-rc.json"))
+        self.refused(self.pointer(ok=False), f"{ENV}-rc.json: an old node polls it")
+        self.tearDown()
+        self.setUp()
+        self.release()
+        with open(self.old, "a") as f:
+            f.write("heltec_v4_repeater_observer_mqtt-ar.json\n")
+        self.refused(self.pointer(ok=False), "heltec_v4_repeater_observer_mqtt-ar.json: an old node polls it")
+
+    def test_a_manifest_not_named_for_its_variant_is_refused(self):
+        self.release()
+        os.rename(os.path.join(self.rel, f"{ENV}-rc.json"), os.path.join(self.rel, f"{ENV}-as.json"))
+        r = self.pointer(ok=False)
+        self.refused(r, f"{ENV}-as.json is for {ENV}-rc")
+
+    def test_a_downgrade_or_the_same_revision_is_refused(self):
+        for rev in ("lou-23", "lou-22", "lou-23rc3"):
+            with self.subTest(rev):
+                self.tearDown()
+                self.setUp()
+                self.release(rev=rev)
+                self.refused(self.pointer(ok=False), "is not above the old channel's lou-23: a downgrade")
+
+    def test_an_image_that_does_not_verify_is_refused(self):
+        for case, why in (("bytes", "the image's sha256 is not the one its manifests sign"),
+                          ("channel", f"not baked for {REPO}'s prod channel"),
+                          ("key", "the image does not carry the release key"),
+                          ("missing", "not in ")):
+            with self.subTest(case):
+                self.tearDown()
+                self.setUp()
+                name = self.release()
+                path = os.path.join(self.rel, name)
+                data = open(path, "rb").read()
+                if case == "bytes":
+                    data += b"x"
+                elif case == "channel":
+                    data = data.replace(REPO.encode(), OTHER.encode())
+                elif case == "key":
+                    data = data.replace(self.pub.encode(), b"0" * 64)
+                if case == "missing":
+                    os.remove(path)
+                else:
+                    with open(path, "wb") as f:
+                        f.write(data)
+                self.refused(self.pointer(ok=False), f"{name}: {why}")
+
+    def test_an_image_baked_for_another_channel_is_refused_even_when_its_hash_is_signed(self):
+        self.release(repo=OTHER)
+        self.refused(self.pointer(ok=False), f"not baked for {REPO}'s prod channel")
+
+    def test_a_field_an_old_node_would_cut_is_refused(self):
+        env = "X" * 100 + "_observer_mqtt"
+        with open(self.old, "w") as f:
+            f.write("release v1.18.0-lou-23rc2\n" + "".join(f"{env}-{x}.json\n" for x in ("ar", "asarrc")))
+        self.release(env=env)
+        r = self.pointer(ok=False)
+        self.refused(r, "no file, or longer than the 199 characters an old node reads")
+        self.assertIn("no variant, or longer than the 95 characters", r.stdout)
+
+    def test_online_downloads_each_image_once_and_checks_it(self):
+        name = self.release()
+        good = open(os.path.join(self.rel, name), "rb").read()
+        os.remove(os.path.join(self.rel, name))
+        got = []
+        real = manifest.fetch
+        try:
+            for served, code in ((good, 0), (good + b"x", 1)):
+                with self.subTest(code):
+                    manifest.fetch = lambda url, b=served: got.append(url) or b
+                    import contextlib
+                    import io
+                    with contextlib.redirect_stdout(io.StringIO()) as o:
+                        self.assertEqual(manifest.pointer(self.rel, self.out, self.pub, self.old, online=True), code)
+                    self.assertIn("checked online" if code == 0 else "REFUSED", o.getvalue())
+                    shutil.rmtree(self.out, ignore_errors=True)
+        finally:
+            manifest.fetch = real
+        self.assertEqual(got, [f"https://github.com/{REPO}/releases/download/{POINTER_TAG}/{name}"] * 2)
+
+    def test_an_out_dir_with_files_in_it_is_refused(self):
+        self.release()
+        os.mkdir(self.out)
+        open(os.path.join(self.out, "stale.json"), "w").close()
+        r = self.pointer(ok=False)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertEqual(os.listdir(self.out), ["stale.json"])
+
+    def test_the_old_channel_list_is_every_name_of_lou_14_to_lou_23rc2(self):
+        releases, names = manifest.read_old_channel(manifest.OLD_CHANNEL_LIST)
+        self.assertEqual((releases[0], releases[-2], releases[-1]), ("v1.17.1-lou-14", "v1.19.0-lou-23rc2", "beta"))
+        self.assertEqual(max(manifest.revision_of(t) for t in releases), 23)
+        self.assertEqual(len(names), 136)
+        for n in names:
+            self.assertRegex(n, r"^[A-Za-z0-9_.-]+_observer_mqtt-(ar|rc|arrc|asarrc)\.json$")
+
+    def test_the_pointer_fixtures_are_what_the_tool_writes(self):
+        """test/test_ota_verify/pointer-lou-24-*.json, which test_ota_verify parses as a lou-23rc2 node does: a
+        release of the longest Observer env signed with the host suites' test key, run through
+        pointer, and compared whole."""
+        with open(self.key, "w") as f:
+            f.write(TEST_SEED + "\n")
+        self.pub = TEST_PUB
+        with open(self.old, "w") as f:
+            f.write("release v1.19.0-lou-23rc2\n" + "".join(f"{LONG_ENV}-{x}.json\n" for x in ("ar", "rc", "arrc", "asarrc")))
+        os.makedirs(self.rel)
+        name = f"{LONG_ENV}-esp32s3-v1.19.0-lou-24-asarrc-{HASH}.bin"
+        with open(os.path.join(self.rel, name), "wb") as f:
+            f.write(FIXTURE_IMAGE + TEST_PUB.encode() + channel_tags(REPO))
+        full = os.path.join(self.rel, f"{LONG_ENV}-asarrc.unsigned.json")
+        run("unsigned", os.path.join(self.rel, name), f"{LONG_ENV}-asarrc", "asarrc", name[len(LONG_ENV) + 1:-4],
+            "v1.19.0", "0", self.path("no.partsig"), full)
+        for old in ALIAS_OLD:
+            run("alias", full, old, os.path.join(self.rel, f"{LONG_ENV}-{old}.unsigned.json"))
+        for x in ("asarrc",) + ALIAS_OLD:
+            u = os.path.join(self.rel, f"{LONG_ENV}-{x}.unsigned.json")
+            run("sign", u, os.path.join(self.rel, name),
+                f"https://github.com/{REPO}/releases/download/v1.19.0-lou-24/{name}", self.key,
+                os.path.join(self.rel, f"{LONG_ENV}-{x}.json"))
+            os.remove(u)
+        self.pointer()
+        for features, fixture in POINTER_FIXTURES:
+            made = text(os.path.join(self.out, f"{LONG_ENV}-{features}.json"))
+            # beside the suite, which tools/lou-tests.sh copies whole into each base (test/data/ takes
+            # only the names each base's .gitignore lists)
+            committed = os.path.join(ROOT, "test", "test_ota_verify", fixture)
+            if os.environ.get("UPDATE_FIXTURES"):
+                with open(committed, "w") as f:
+                    f.write(made)
+            self.assertEqual(text(committed), made)
+            self.assertEqual(run("verify", committed, TEST_PUB).returncode, 0)
+        self.assertEqual(len(load(committed)["file"]), 179)   # the node reads 199 at most
+
+
+ALIAS_OLD = ("ar", "rc", "arrc")
 
 if __name__ == "__main__":
     unittest.main()
