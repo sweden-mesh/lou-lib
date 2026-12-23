@@ -78,13 +78,13 @@ done
 # The channel each image is baked for must be this repository's: a node that takes an image
 # baked for another channel follows that one from then on, until a cable.
 merged=$(ls | grep -- '-merged\.bin$' || true)
-# A merged image carries its partition table: the app must fit its slot (L24-79).
-[ -z "$merged" ] || "$PY" "$TOOLS/check_app_slot.py" $merged >&2 || fail "an image above does not fit its app slot"
 baked=$( { echo "$images" | grep '_observer_mqtt-.*\.bin$' || true; grep -la 'ota-base-' $images $merged || true; } | sort -u)
 if [ -n "$baked" ]; then
   "$PY" "$TOOLS/verify_ota_channel.py" --repo "$REPO" --expect prod --no-compat $baked >&2 \
     || fail "an image above is baked for another OTA channel than $REPO's"
 fi
+# A merged image carries its partition table: the app must fit its slot (L24-79).
+[ -z "$merged" ] || "$PY" "$TOOLS/check_app_slot.py" $merged >&2 || fail "an image above does not fit its app slot"
 for img in $(echo "$images" | grep '_observer_mqtt-.*\.bin$' || true); do
   grep -qa "$PUB" "$img" || fail "$img does not carry the public key of $KEY"
 done
