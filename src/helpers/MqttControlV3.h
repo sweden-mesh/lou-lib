@@ -72,17 +72,26 @@
 
 // The version an alive message carries: the firmware version from "lou-" on. An Observer image's
 // tag, "lou-22rc-asarrc-observer-127d3347", is 33 characters and the field 31, which cut the build
-// hash; it is carried as "o-lou-22rc-asarrc-127d3347" instead (operator 2026-12-05). `ver` on the
-// console keeps the full name. Any other version is passed through from "lou-" (or whole).
+// hash; it is carried as "o-lou-22rc-asarrc-127d3347" instead (operator 2026-12-05). A channel tag
+// between the flavour and the hash ("-observer-beta-", "-gdpr-beta-") is dropped when the version
+// would not fit with it, so the hash is never what is cut: "lou-24rc6-asarrc-gdpr-beta-<hash>" is
+// carried as "lou-24rc6-asarrc-gdpr-<hash>". `ver` on the console keeps the full name. Any other
+// version is passed through from "lou-" (or whole).
 static inline const char* mcc3AliveVersion(const char* firmware, char* out, size_t size) {
   const char* lou = strstr(firmware, "lou-");
   if (lou == NULL) return firmware;
   const char* obs = strstr(lou, "-observer-");
-  if (obs == NULL || size == 0) return lou;
-  const int head = (int)(obs - lou);
-  const char* tail = obs + strlen("-observer-");
-  if ((size_t)(2 + head + 1 + strlen(tail)) >= size) return lou;
-  snprintf(out, size, "o-%.*s-%s", head, lou, tail);
+  const char* gdpr = obs == NULL ? strstr(lou, "-gdpr-") : NULL;
+  if ((obs == NULL && gdpr == NULL) || size == 0) return lou;
+  const char* prefix = obs != NULL ? "o-" : "";
+  const char* channel = obs != NULL ? obs + strlen("-observer") : gdpr + strlen("-gdpr");
+  const int head = (int)((obs != NULL ? obs : channel) - lou);
+  const char* hash = strrchr(lou, '-') + 1;
+  int channel_len = (int)(hash - 1 - channel);
+  const size_t bare = strlen(prefix) + head + 1 + strlen(hash);
+  if (bare + channel_len >= size) channel_len = 0;
+  if (bare >= size) return lou;
+  snprintf(out, size, "%s%.*s%.*s-%s", prefix, head, lou, channel_len, channel, hash);
   return out;
 }
 #define MCC3_ALIVE_MAX_REGION  29

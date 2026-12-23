@@ -1720,6 +1720,49 @@ TEST(Mcc3AliveVersion, AnObserverTagStartsWithOAndKeepsItsWholeHash) {
       << "a buffer too small leaves the tag as it was";
 }
 
+TEST(Mcc3AliveVersion, ABetaChannelIsDroppedBeforeTheHashIsCut) {
+  char buf[MCC3_ALIVE_MAX_VERSION + 1];
+  EXPECT_STREQ("o-lou-24rc6-asarrc-1a2b3c4d",
+               mcc3AliveVersion("esp32s3-v1.19.0-lou-24rc6-asarrc-observer-beta-1a2b3c4d", buf, sizeof(buf)))
+      << "o-lou-24rc6-asarrc-beta-1a2b3c4d is 32";
+  EXPECT_STREQ("o-lou-24rc93-asarrc-1a2b3c4d",
+               mcc3AliveVersion("esp32s3-v1.19.0-lou-24rc93-asarrc-observer-beta-1a2b3c4d", buf, sizeof(buf)));
+  EXPECT_STREQ("o-lou-24-asarrc-beta-1a2b3c4d",
+               mcc3AliveVersion("esp32s3-v1.19.0-lou-24-asarrc-observer-beta-1a2b3c4d", buf, sizeof(buf)))
+      << "a channel that fits is kept";
+  EXPECT_STREQ("lou-24rc6-asarrc-gdpr-1a2b3c4d",
+               mcc3AliveVersion("esp32s3-v1.19.0-lou-24rc6-asarrc-gdpr-beta-1a2b3c4d", buf, sizeof(buf)))
+      << "lou-24rc6-asarrc-gdpr-beta-1a2b3c4d is 35";
+  EXPECT_STREQ("lou-24rc6-asarrc-gdpr-1a2b3c4d",
+               mcc3AliveVersion("esp32s3-v1.19.0-lou-24rc6-asarrc-gdpr-1a2b3c4d", buf, sizeof(buf)))
+      << "a gdpr image without a channel reads as before";
+}
+
+TEST(Mcc3AliveVersion, AChannelIsKeptAtExactlyTheFieldAndDroppedOneOver) {
+  char buf[MCC3_ALIVE_MAX_VERSION + 1];
+  EXPECT_STREQ("lou-24-asarrc-gdpr-beta-1a2b3c4",
+               mcc3AliveVersion("v1.19.0-lou-24-asarrc-gdpr-beta-1a2b3c4", buf, sizeof(buf)));
+  EXPECT_EQ((size_t)MCC3_ALIVE_MAX_VERSION, strlen(buf));
+  EXPECT_STREQ("lou-24-asarrc-gdpr-1a2b3c4d",
+               mcc3AliveVersion("v1.19.0-lou-24-asarrc-gdpr-beta-1a2b3c4d", buf, sizeof(buf)));
+  EXPECT_STREQ("o-lou-24rc1-asarrc-beta-1a2b3c4",
+               mcc3AliveVersion("v1.19.0-lou-24rc1-asarrc-observer-beta-1a2b3c4", buf, sizeof(buf)));
+  EXPECT_STREQ("o-lou-24rc1-asarrc-1a2b3c4d",
+               mcc3AliveVersion("v1.19.0-lou-24rc1-asarrc-observer-beta-1a2b3c4d", buf, sizeof(buf)));
+}
+
+TEST(Mcc3AliveVersion, TheAliveMessageCarriesTheWholeHash) {
+  const char* versions[] = {"esp32s3-v1.19.0-lou-24rc6-asarrc-observer-beta-1a2b3c4d",
+                            "esp32s3-v1.19.0-lou-24rc6-asarrc-gdpr-beta-1a2b3c4d",
+                            "esp32s3-v1.19.0-lou-24rc93-asarrc-observer-1a2b3c4d"};
+  for (const char* v : versions) {
+    char buf[MCC3_ALIVE_MAX_VERSION + 1];
+    const char* got = mcc3AliveVersion(v, buf, sizeof(buf));
+    ASSERT_LE(strlen(got), (size_t)MCC3_ALIVE_MAX_VERSION) << v;
+    EXPECT_STREQ("-1a2b3c4d", got + strlen(got) - 9) << v;
+  }
+}
+
 int main(int argc, char** argv) {
   ::testing::InitGoogleTest(&argc, argv);
   return RUN_ALL_TESTS();
