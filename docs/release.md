@@ -419,6 +419,11 @@ gdpr release (`REFUSED: 144 problems, nothing written`).
 
 ## 10. Release candidates
 
+**At most one candidate a day: at the end of the day, or when the backlog is empty.** One fix or feature
+never gets a candidate of its own. Until then, build and bench from the commit: such an image is
+named by its commit hash, never by an `rc` number, and the bases may pin lou-lib by commit. Tag lou-lib once,
+with the candidate. Number candidates `rc1`, `rc2` and so on, and use no number for a bench build.
+
 A release candidate has a revision that ends in `rc` or `rc<n>` (`lou-24rc1`, tag
 `v1.19.0-lou-24rc1`). Do steps 1 to 5 as for a release. `release-candidate.sh` then prints a
 `gh release create … --draft --prerelease`. GitHub's `latest` skips a pre-release, so no prod node is
