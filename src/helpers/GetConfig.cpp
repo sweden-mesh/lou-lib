@@ -283,3 +283,39 @@ int louConfigPage(const LouConfig& c, int page, char* out, size_t out_size) {
   out[LOU_CONFIG_PAGE_HEAD + s.used] = 0;
   return pages;
 }
+
+int louConfigCommand(const char* command) {
+  static const char kCmd[] = "get config";
+  const size_t n = sizeof(kCmd) - 1;
+  if (command == nullptr || strncmp(command, kCmd, n) != 0) return LOU_CONFIG_CMD_NONE;
+  const char* arg = command + n;
+  if (*arg == 0) return 0;
+  if (*arg != ' ') return LOU_CONFIG_CMD_NONE;
+  arg++;
+  if (arg[0] == 0 || arg[1] != 0) return LOU_CONFIG_CMD_BAD;
+  const char* d = strchr(kBase36, arg[0]);
+  return d != nullptr ? (int)(d - kBase36) : LOU_CONFIG_CMD_BAD;
+}
+
+void louConfigAnswer(const LouConfig& c, int page, char* reply, size_t reply_size) {
+  if (reply == nullptr || reply_size <= LOU_CONFIG_PAGE_BYTES) {
+    if (reply != nullptr && reply_size > 0) reply[0] = 0;
+    return;
+  }
+  if (page < 0) {
+    strcpy(reply, "Err - use: get config [page 0-9, a-z]");
+    return;
+  }
+  int pages = louConfigPage(c, page, reply, reply_size);
+  if (pages == 0) {
+    strcpy(reply, "Err - config too long");
+  } else if (page >= pages) {
+    strcpy(reply, "Err - no page ");
+    size_t at = strlen(reply);
+    reply[at++] = kBase36[page];
+    strcpy(reply + at, ", pages 0-");
+    at = strlen(reply);
+    reply[at++] = kBase36[pages - 1];
+    reply[at] = 0;
+  }
+}

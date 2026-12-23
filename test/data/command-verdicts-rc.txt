@@ -121,6 +121,9 @@ denied|stats-core
 denied|floodscan
 denied|set
 denied|get
+denied|get config
+denied|get config 1
+denied|at 1900000000 get config
 allowed|filter
 allowed|filter add type=advert hops>3
 allowed|filter on 1

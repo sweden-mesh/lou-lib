@@ -1018,6 +1018,8 @@ TEST(Allowlist, NothingAResultMayNeverCarryCanBeRead) {
     "get mqtt1.password", "get mqtt1.username", "get mqtt1.token",
     "get mqtt2.password", "get mqtt6.token", "get mqtt3.username x",
     "get lat", "get lon",
+    // L24-72: the whole config in one line holds lat, lon and owner.info
+    "get config", "get config 0", "get config 1", "get config z", "GET CONFIG",
   };
   for (const char* command : never) EXPECT_FALSE(allowed(command)) << command;
   // The public key is what names the node to the whole mesh, so it is readable;
@@ -1830,6 +1832,7 @@ static const char* const known_commands[] = {
   "set repeat off", "set freq 869.6", "set radio.rxgain 1", "set tx 20", "set extra.sf 1",
   "set dutycycle 10", "tempradio 869 62.5 8 8", "advert", "alert test", "set advert.interval 1",
   "time 1900000000", "log", "stats-core", "floodscan", "set", "get",
+  "get config", "get config 1", "at 1900000000 get config",
   "filter", "filter add type=advert hops>3", "filter on 1", "filterx",
   // lou-23: `at`, and the command it holds judged by the same rules
   "at", "at cancel 17", "at 1900000000 reboot", "at 1900000000 set txdelay 0.5",
@@ -1917,8 +1920,10 @@ TEST(MeshRoad, TheRepairAllowanceIsTheMeshRoadsAlone) {
     "get prv.key", "erase", "set password x", "set freq 869.6", "set radio 1", "set lat 1",
     "set role x", "set repeat off", "advertx", "time 12", "time 1900000000 x", "log",
     "SET WIFI.PWD x", "Set wifi.ssid x", "start ota", "get mqtt1.password",
+    "get config", "get config 1", "at 1900000000 get config 2",   // L24-72
   };
   for (const char* c : still) EXPECT_FALSE(mqttCtrlMeshCommandAllowed(c, strlen(c), true)) << c;
+  for (const char* c : still) EXPECT_FALSE(mqttCtrlMeshCommandAllowed(c, strlen(c), true, false)) << c;
   // What MQTT admits, the mesh road admits.
   for (const char* c : known_commands) {
     if (allowed(c)) EXPECT_TRUE(mqttCtrlMeshCommandAllowed(c, strlen(c), true)) << c;

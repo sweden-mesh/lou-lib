@@ -63,5 +63,17 @@ size_t louConfigLine(const LouConfig& c, char* out, size_t out_size);
 // answer would need more than LOU_CONFIG_MAX_PAGES.
 int louConfigPage(const LouConfig& c, int page, char* out, size_t out_size);
 
+// The command, for the bases' CLI (L24-72). `get config` is page 0 and `get config <d>` page d,
+// one base-36 digit (0-9, a-z). Anything else after `get config ` is LOU_CONFIG_CMD_BAD; a
+// command that is not `get config` exactly or followed by a space is LOU_CONFIG_CMD_NONE, and
+// the CLI goes on as before (`get configx` still answers `??: configx`).
+#define LOU_CONFIG_CMD_NONE  (-1)
+#define LOU_CONFIG_CMD_BAD   (-2)
+int louConfigCommand(const char* command);
+
+// The CLI's answer to page `page` (a louConfigCommand result, not NONE) into reply
+// (reply_size > LOU_CONFIG_PAGE_BYTES): the page, or one line starting "Err - ".
+void louConfigAnswer(const LouConfig& c, int page, char* reply, size_t reply_size);
+
 // CRC-8, polynomial 0x07, initial value 0, no reflection, no final xor (CRC-8/SMBUS).
 uint8_t louConfigCrc8(const uint8_t* data, size_t len, uint8_t crc = 0);

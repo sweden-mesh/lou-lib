@@ -484,6 +484,57 @@ TEST(GetConfigPages, AnAnswerBeyondThirtySixPagesIsRefused) {
   EXPECT_STREQ("", buf);
 }
 
+// ---- the command, as the bases' CLI calls it (L24-72) ------------------------------------------
+
+TEST(GetConfigCommand, TheBareCommandIsPageZeroAndOneDigitNamesAPage) {
+  EXPECT_EQ(0, louConfigCommand("get config"));
+  EXPECT_EQ(0, louConfigCommand("get config 0"));
+  EXPECT_EQ(1, louConfigCommand("get config 1"));
+  EXPECT_EQ(9, louConfigCommand("get config 9"));
+  EXPECT_EQ(10, louConfigCommand("get config a"));
+  EXPECT_EQ(35, louConfigCommand("get config z"));
+}
+
+TEST(GetConfigCommand, OnlyConfigExactlyIsOurs) {
+  for (const char* c : {"get configx", "get config.x", "get confi", "get conf", "get", "get ", "",
+                        "set config", "get Config", "get  config", " get config", "config"}) {
+    EXPECT_EQ(LOU_CONFIG_CMD_NONE, louConfigCommand(c)) << c;
+  }
+  EXPECT_EQ(LOU_CONFIG_CMD_NONE, louConfigCommand(nullptr));
+}
+
+TEST(GetConfigCommand, AnythingElseAfterTheSpaceIsABadPage) {
+  for (const char* c : {"get config ", "get config 10", "get config A", "get config -1", "get config  1",
+                        "get config 1 ", "get config ?", "get config 01"}) {
+    EXPECT_EQ(LOU_CONFIG_CMD_BAD, louConfigCommand(c)) << c;
+  }
+}
+
+TEST(GetConfigCommand, TheAnswerIsThePageOrOneErrorLine) {
+  char buf[LOU_CONFIG_PAGE_BYTES + 1];
+  louConfigAnswer(loutest(), 0, buf, sizeof(buf));
+  EXPECT_STREQ(kLoutestLine, buf);
+  louConfigAnswer(loutest(), 1, buf, sizeof(buf));
+  EXPECT_STREQ("Err - no page 1, pages 0-0", buf);
+  louConfigAnswer(worst(), 3, buf, sizeof(buf));
+  EXPECT_EQ(pages(worst())[3], std::string(buf));
+  louConfigAnswer(worst(), 4, buf, sizeof(buf));
+  EXPECT_STREQ("Err - no page 4, pages 0-3", buf);
+  louConfigAnswer(worst(), 35, buf, sizeof(buf));
+  EXPECT_STREQ("Err - no page z, pages 0-3", buf);
+  louConfigAnswer(loutest(), LOU_CONFIG_CMD_BAD, buf, sizeof(buf));
+  EXPECT_STREQ("Err - use: get config [page 0-9, a-z]", buf);
+  std::vector<LouConfigRegion> many(200, LouConfigRegion{"se-jkp-a-very-long-region-name", true, false, false});
+  LouConfig c = worst();
+  c.regions = many.data();
+  c.n_regions = 200;
+  louConfigAnswer(c, 0, buf, sizeof(buf));
+  EXPECT_STREQ("Err - config too long", buf);
+  char small[LOU_CONFIG_PAGE_BYTES] = "x";
+  louConfigAnswer(loutest(), 0, small, sizeof(small));
+  EXPECT_STREQ("", small);
+}
+
 // ---- the line reads back as the values it was made from (the shortest unique representation) ----
 
 TEST(GetConfigRoundTrip, CleanVectorsReadBackExactly) {

@@ -5,7 +5,7 @@ it replaces 28 single `get` commands with one, or a few for a long config. The f
 `src/helpers/GetConfig.h`. It is pure: the node fills a `LouConfig` from its settings for each request,
 and keeps nothing between requests.
 
-The formatter is in lou-lib from the first tag after lou-24rc5. A base answers `get config` only after it is wired in
+The formatter is in lou-lib from lou-24rc6, and the three bases answer `get config` from the release that pins it
 (L24-72). A build without it answers `??: config`, as stock MeshCore does.
 
 ## The request
@@ -13,10 +13,19 @@ The formatter is in lou-lib from the first tag after lou-24rc5. A base answers `
 | command | answer |
 |---|---|
 | `get config` | page 0 |
-| `get config <n>` | page n |
+| `get config <n>` | page n, one base-36 digit (`0`-`9`, `a`-`z`) |
 
-A page that does not exist comes back as an empty string. The base decides the error text it sends
-for that case.
+The CLI matches `config` exactly: `get configx` still answers `??: configx`. `louConfigCommand` reads the
+command and `louConfigAnswer` writes the answer, so every base answers the same. An answer that is not a page
+is one line starting `Err - `:
+
+| case | answer |
+|---|---|
+| a page past the last | `Err - no page 4, pages 0-3` |
+| anything else after `get config ` | `Err - use: get config [page 0-9, a-z]` |
+| more than 36 pages | `Err - config too long` |
+
+The command plane refuses `get config` on both roads (below).
 
 ## The answer
 
@@ -114,7 +123,7 @@ The admin password, `guest.password` and `ro.password`, `prv.key`, `acl`, the Wi
 MQTT servers, user names, passwords and tokens, and the command key's value. `LouConfig` has no field
 for any of them, so a base cannot pass them in by mistake. The line holds position and owner.info, which
 the command plane refuses one at a time (`get lat`, `get lon`, `get owner.info`). So the command plane's
-deny list must refuse `get config` too, in the same release that adds the command (L24-72).
+deny list refuses `get config` too, every page, on MQTT and on the mesh road (`mqttCtrlCommandDenied`, L24-72).
 
 ## Sizes
 

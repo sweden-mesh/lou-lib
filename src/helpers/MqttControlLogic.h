@@ -678,6 +678,9 @@ static inline bool mqttCtrlCommandDenied(const char* command, size_t len) {
     // to its owner per node (the advert), not to a signed read whose result is
     // public on the broker.
     "set lat", "set lon", "get lat", "get lon", "set role", "set repeat",
+    // `get config` (L24-72) carries lat, lon and owner.info in one line, each denied above
+    // on its own, so the whole line is denied too, every page of it.
+    "get config",
     // radio: a wrong value takes the node off the mesh with no remote way back.
     "set freq", "set radio", "set tx", "set extra.sf", "set dutycycle", "tempradio",
     // airtime: `trigger` is the sanctioned transmit, on its own budget, and from lou-21 the
