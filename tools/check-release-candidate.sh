@@ -9,6 +9,7 @@
 # - the companion images are files of the release, and not rows of firmware-index.json;
 # - the index lists exactly the repeater images;
 # - a companion image of another revision is refused, as any image is;
+# - a relative -k key path is resolved against the caller's working directory (L24-68);
 # - an Observer image is released to the repository whose channel it carries, and refused for
 #   another one (Observer and gdpr images have the same names).
 # Works in .pio/check-release-candidate of the base ($LOU_BASE, else this lou-lib checkout;
@@ -42,6 +43,12 @@ for f in "$CORE" "$COMP" "$COMPM"; do
 done
 rows=$("$PY" -c 'import json,sys; print(" ".join(sorted(r["file"] for r in json.load(open(sys.argv[1]))["images"])))' "$W/out/firmware-index.json" 2>/dev/null || true)
 [ "$rows" = "$CORE" ] || bad "firmware-index.json lists '$rows', not only the repeater image"
+
+# A relative -k is the caller's: the script works inside the candidate, so it must not move.
+make_candidate "$CORE"
+out=$(cd "$W" && PYTHON="$PY" bash "$TOOLS/release-candidate.sh" -c cand -t v1.19.0-lou-99rc -k test.key -o "$W/out" \
+  -r sweden-mesh/MeshCore-lou-observer 2>&1) || bad "a relative -k key path was refused: $out"
+[ -f "$W/out/firmware-index.json" ] || bad "a relative -k key path left no signed index"
 
 make_candidate "$CORE" "Heltec_v3_companion_radio_ble-v1.19.0-lou-98rc-0123456.bin"
 if out=$(run); then bad "a companion image of another revision was accepted"; fi

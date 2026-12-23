@@ -9,7 +9,8 @@
 #   -t  the release tag, v<base>-lou-<nn>, or v<base>-lou-<nn>rc[<n>] for a release candidate,
 #       which is created as a pre-release: no node fetches one (releases/latest/download skips
 #       it), and the firmware page offers it only on request; every image must be of that revision
-#   -k  the release key (default ~/.config/mccontrol/release.key); read here and nowhere else
+#   -k  the release key (default ~/.config/mccontrol/release.key); read here and nowhere else.
+#       A relative path is taken from the caller's working directory
 #   -r  the repository the release lives in, owner/name. Default: the one this runs for,
 #       LOU_OTA_REPO, else GITHUB_REPOSITORY (a workflow), else the LOU_OTA_REPO the base's
 #       build.sh bakes ($LOU_BASE, set by tools/lou-tool.sh). Core bakes no channel and names
@@ -45,6 +46,7 @@ while getopts "c:t:k:r:o:p" opt; do
 done
 [ -n "$CAND" ] && [ -n "$TAG" ] || { sed -n '2,/^set /p' "$0" | sed '$d' >&2; exit 2; }
 CAND="$(cd "$CAND" && pwd)"   # the script works inside it, so a relative path would move
+case "$KEY" in /*) ;; *) KEY="$PWD/$KEY" ;; esac   # the same for the key: relative to the caller
 REV=$(echo "$TAG" | grep -oE 'lou-[0-9]+(rc[0-9]*)?$' || true)
 [ -n "$REV" ] || { echo "the tag must end in lou-<nn> or lou-<nn>rc[<n>]: $TAG" >&2; exit 2; }
 PRE=""
