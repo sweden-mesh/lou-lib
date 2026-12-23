@@ -10,7 +10,10 @@
 #       which is created as a pre-release: no node fetches one (releases/latest/download skips
 #       it), and the firmware page offers it only on request; every image must be of that revision
 #   -k  the release key (default ~/.config/mccontrol/release.key); read here and nowhere else
-#   -r  the repository the release lives in (default sweden-mesh/MeshCore-lou)
+#   -r  the repository the release lives in, owner/name. Default: the one this runs for,
+#       LOU_OTA_REPO, else GITHUB_REPOSITORY (a workflow), else the LOU_OTA_REPO the base's
+#       build.sh bakes ($LOU_BASE, set by tools/lou-tool.sh). Core bakes no channel and names
+#       none: give -r there. No default names the old MeshCore-lou.
 #   -o  where the release's files are assembled (default: release-<tag>/ beside the candidate)
 #   -p  upload: create the GitHub release with gh, as a draft. Without it the gh command is
 #       printed. A draft is seen by nobody and fetched by no node; publishing it is a separate,
@@ -19,7 +22,10 @@
 #
 # Refuses, before signing anything, a set that does not hold together: a file that is not
 # what SHA256SUMS says, an Observer image without its manifest or a manifest without its
-# image, a manifest not named for its variant, an image of another revision, or an Observer
+# image, a manifest not named for its variant, an image of another revision, an image baked
+# for another OTA channel than this repository's (tools/verify_ota_channel.py --repo, on every
+# Observer image and every image that carries a channel tag: Observer and gdpr images have the
+# same names, and sig2 does not cover the lineage), or an Observer
 # image that does not carry this key's public half (it could never verify what is signed
 # here). An Observer arrc image has, beside its own manifest, an alias for the board's ar
 # and rc nodes (tools/manifest.py): one that leaves either without a manifest is refused.
@@ -29,7 +35,7 @@
 set -euo pipefail
 TOOLS="$(cd "$(dirname "$0")" && pwd)"
 PY="${PYTHON:-python3}"
-CAND="" TAG="" KEY="$HOME/.config/mccontrol/release.key" REPO="sweden-mesh/MeshCore-lou" OUT="" PUBLISH=0
+CAND="" TAG="" KEY="$HOME/.config/mccontrol/release.key" REPO="" OUT="" PUBLISH=0
 while getopts "c:t:k:r:o:p" opt; do
   case "$opt" in
     c) CAND="$OPTARG" ;; t) TAG="$OPTARG" ;; k) KEY="$OPTARG" ;; r) REPO="$OPTARG" ;;
@@ -44,6 +50,12 @@ REV=$(echo "$TAG" | grep -oE 'lou-[0-9]+(rc[0-9]*)?$' || true)
 PRE=""
 case "$REV" in *rc*) PRE="--prerelease" ;; esac
 [ -f "$KEY" ] || { echo "no release key at $KEY" >&2; exit 2; }
+REPO="${REPO:-${LOU_OTA_REPO:-${GITHUB_REPOSITORY:-}}}"
+if [ -z "$REPO" ] && [ -f "${LOU_BASE:-}/build.sh" ]; then
+  REPO=$(sed -n 's/.*LOU_OTA_REPO:-\([^}"]*\)}.*/\1/p' "$LOU_BASE/build.sh" | head -1)
+fi
+[ -n "$REPO" ] || { echo "no repository to release to: give -r owner/name (the base's build.sh names none)" >&2; exit 2; }
+[[ "$REPO" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || { echo "the repository must be owner/name: $REPO" >&2; exit 2; }
 OUT="${OUT:-$(dirname "$CAND")/release-$TAG}"
 MAX_ASSETS=1000
 fail() { echo "REFUSED: $*" >&2; exit 1; }
@@ -60,6 +72,14 @@ images=$(ls | grep -E '\.(bin|uf2|zip|hex)$' | grep -v -- '-merged\.bin$')
 for img in $images; do
   case "$img" in *-"$REV"-*) ;; *) fail "$img is not $REV" ;; esac
 done
+# The channel each image is baked for must be this repository's: a node that takes an image
+# baked for another channel follows that one from then on, until a cable.
+merged=$(ls | grep -- '-merged\.bin$' || true)
+baked=$( { echo "$images" | grep '_observer_mqtt-.*\.bin$' || true; grep -la 'ota-base-' $images $merged || true; } | sort -u)
+if [ -n "$baked" ]; then
+  "$PY" "$TOOLS/verify_ota_channel.py" --repo "$REPO" --expect prod --no-compat $baked >&2 \
+    || fail "an image above is baked for another OTA channel than $REPO's"
+fi
 for img in $(echo "$images" | grep '_observer_mqtt-.*\.bin$' || true); do
   grep -qa "$PUB" "$img" || fail "$img does not carry the public key of $KEY"
 done
@@ -74,7 +94,7 @@ done
 
 rm -rf "$OUT"
 mkdir -p "$OUT"
-cp $images $(ls | grep -- '-merged\.bin$' || true) "$OUT"/
+cp $images $merged "$OUT"/
 base_url="https://github.com/$REPO/releases/download/$TAG"
 for m in *.unsigned.json; do
   [ -e "$m" ] || continue
@@ -85,7 +105,7 @@ for m in *.unsigned.json; do
     || fail "$variant.json did not verify after signing"
 done
 
-"$PY" "$TOOLS/manifest.py" index "$OUT" "$TAG" "$base_url" "$KEY" >/dev/null
+"$PY" "$TOOLS/manifest.py" index "$OUT" "$TAG" "$base_url" "$KEY" "$REPO" >/dev/null
 "$PY" "$TOOLS/manifest.py" verify-index "$OUT/firmware-index.json" "$PUB" >/dev/null \
   || fail "firmware-index.json did not verify after signing"
 rows=$("$PY" -c 'import json,sys; print(" ".join(sorted(r["file"] for r in json.load(open(sys.argv[1]))["images"])))' "$OUT/firmware-index.json")
@@ -101,7 +121,7 @@ count=$(ls | wc -l)
 # `|| true`: under pipefail a candidate without manifests, or without aliases, must not stop here.
 signed=$({ ls "$CAND"/*.unsigned.json 2>/dev/null || true; } | wc -l)
 aliases=$({ grep -l '"aliasOf"' "$CAND"/*.unsigned.json 2>/dev/null || true; } | wc -l)
-echo "release $TAG: $count assets in $OUT ($signed signed manifests, $aliases of them aliases, firmware-index.json), key ${PUB:0:12}..."
+echo "release $TAG to $REPO: $count assets in $OUT ($signed signed manifests, $aliases of them aliases, firmware-index.json), key ${PUB:0:12}..."
 # A release is a full release: the OTA channel is releases/latest/download, which skips
 # pre-releases. A release candidate is a pre-release for that very reason.
 cmd=(gh release create "$TAG" --repo "$REPO" --title "$TAG" --notes-file RELEASE_NOTES.md --draft $PRE)

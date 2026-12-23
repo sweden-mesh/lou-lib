@@ -1,13 +1,16 @@
 #!/bin/bash
 # Checks tools/release-candidate.sh on a small made-up candidate, with a throwaway key and no
 # upload (L22-X37): a core image and a companion image (lou-22's `<env>-<version>-<hash>`, no MCU
-# or features), and a companion image of another revision.
+# or features), and a companion image of another revision; and an Observer image baked for one
+# repository's OTA channel, released to it and to another (L24-33).
 #
 #   tools/check-release-candidate.sh
 #
 # - the companion images are files of the release, and not rows of firmware-index.json;
 # - the index lists exactly the repeater images;
-# - a companion image of another revision is refused, as any image is.
+# - a companion image of another revision is refused, as any image is;
+# - an Observer image is released to the repository whose channel it carries, and refused for
+#   another one (Observer and gdpr images have the same names).
 # Works in .pio/check-release-candidate of the base ($LOU_BASE, else this lou-lib checkout;
 # git ignores .pio in both); needs python with pycryptodome
 # (PYTHON=..., as release-candidate.sh).
@@ -25,8 +28,9 @@ make_candidate() {
   rm -rf "$W/cand" "$W/out"; mkdir -p "$W/cand"
   (cd "$W/cand" && for f in "$@"; do printf '%s' "$f" > "$f"; done && sha256sum -- * > SHA256SUMS)
 }
-run() {
-  PYTHON="$PY" bash "$TOOLS/release-candidate.sh" -c "$W/cand" -t v1.19.0-lou-99rc -k "$W/test.key" -o "$W/out" 2>&1
+run() {   # [repository], default the Observer one
+  PYTHON="$PY" bash "$TOOLS/release-candidate.sh" -c "$W/cand" -t v1.19.0-lou-99rc -k "$W/test.key" -o "$W/out" \
+    -r "${1:-sweden-mesh/MeshCore-lou-observer}" 2>&1
 }
 fails=0
 bad() { echo "FAIL: $*"; fails=$((fails + 1)); }
@@ -42,5 +46,24 @@ rows=$("$PY" -c 'import json,sys; print(" ".join(sorted(r["file"] for r in json.
 make_candidate "$CORE" "Heltec_v3_companion_radio_ble-v1.19.0-lou-98rc-0123456.bin"
 if out=$(run); then bad "a companion image of another revision was accepted"; fi
 
+OBS=Heltec_v3_repeater_observer_mqtt-esp32s3-v1.19.0-lou-99rc-ar-0123456.bin
+make_candidate "$CORE"
+prod=https://github.com/sweden-mesh/MeshCore-lou-observer/releases/latest/download
+printf '%s\nota-base-native:%s\0ota-base-stable:%s\0ota-base-dev:%s\0' "$("$PY" "$TOOLS/manifest.py" --pubkey "$W/test.key")" \
+  "$prod" "$prod" https://github.com/sweden-mesh/MeshCore-lou-observer/releases/download/beta > "$W/cand/$OBS"
+: > "$W/no.partsig"
+"$PY" "$TOOLS/manifest.py" unsigned "$W/cand/$OBS" Heltec_v3_repeater_observer_mqtt-ar ar "$(basename "${OBS#Heltec_v3_repeater_observer_mqtt-}" .bin)" \
+  v1.19.0 0 "$W/no.partsig" "$W/cand/Heltec_v3_repeater_observer_mqtt-ar.unsigned.json" >/dev/null
+(cd "$W/cand" && rm SHA256SUMS && sha256sum -- * > SHA256SUMS)
+out=$(run) || bad "an Observer image was refused by the repository whose channel it carries: $out"
+grep -q "lou-observer/releases/download/v1.19.0-lou-99rc/$OBS" "$W/out/Heltec_v3_repeater_observer_mqtt-ar.json" 2>/dev/null \
+  || bad "the manifest does not name the image in the Observer repository"
+rm -rf "$W/out"
+if out=$(run sweden-mesh/MeshCore-lou-gdpr); then bad "an Observer image was released to the gdpr repository"; fi
+echo "$out" | grep -q "baked for another OTA channel than sweden-mesh/MeshCore-lou-gdpr's" \
+  || bad "the refusal does not say why: $out"
+[ ! -e "$W/out" ] || bad "a refused release left $W/out"
+
 [ "$fails" = 0 ] || exit 1
-echo "release-candidate.sh: companion images are release files, not index rows; another revision's is refused"
+echo "release-candidate.sh: companion images are release files, not index rows; another revision's is refused;"
+echo "  an Observer image goes to the repository whose channel it carries and is refused by another"
