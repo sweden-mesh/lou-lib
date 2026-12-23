@@ -37,7 +37,7 @@ For a repeater owner:
 - [autoreply.md](autoreply.md): auto-reply, the regional test channel and private tests.
 - [auto-scope-guide.md](auto-scope-guide.md): auto-scope, the region a repeater declares to companions.
 - [mqtt-control.md](mqtt-control.md): signed remote control over MQTT and over the mesh, the relay and the alive message.
-- [ota.md](ota.md): signed updates over Wi-Fi, the channel, and how a release is cut.
+- [ota.md](ota.md): signed updates over Wi-Fi and the channel.
 - [upkeep.md](upkeep.md): the battery cut-off, the radio watchdog and the advert limits.
 - [filter.md](filter.md): the forwarding filter.
 
@@ -45,5 +45,6 @@ For someone who builds or changes the firmware:
 
 - [fork.md](fork.md): the features, how they combine, how each image is built, and where they attach.
 - [fork-contributing.md](fork-contributing.md): read before changing anything.
+- [release.md](release.md): cutting a release in the three repositories, and the pointer releases in the old one.
 - [auto_scope.md](auto_scope.md): auto-scope on the wire.
 - [lou-lib's README](../README.md): how to change shared code and move a base's pin.

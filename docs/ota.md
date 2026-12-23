@@ -287,30 +287,24 @@ addresses were the same.
 
 ## Cutting a release that nodes will take
 
-From lou-14 (TODO 22a rulings 15, 16, 25):
+The full procedure, with the commands, the checks and the operator's go points, is
+[release.md](release.md). In short (TODO 22a rulings 15, 16, 25):
 
-1. **Build, in GitHub Actions.** Run the base's `.github/workflows/fork-matrix.yml` by hand with
-   its ref, the revision (`lou-21`) and the release key's *public* half
-   (`tools/manifest.py --pubkey ~/.config/mccontrol/release.key`). It builds the 33 Observer
-   images (`arrc`) and every combination for every core board, and leaves one artifact,
-   `candidate-lou-21`: the images, each Observer image's unsigned manifest with its two
-   aliases (`<env>-ar.unsigned.json`, `<env>-rc.unsigned.json`), and `SHA256SUMS`.
-2. **Sign, on the release host.** Download and unpack the artifact, then
-   `tools/lou-tool.sh release-candidate.sh -c <candidate> -t v1.18.0-lou-21 -r sweden-mesh/<repository>`
-   in the base. It refuses an image baked for another repository's channel, and a set that
-   does not hold together -- a hash that does not match, an image without its manifest or a manifest
-   without its image, a manifest not named for its variant, an `arrc` image that leaves the
-   board's `ar` or `rc` nodes without a manifest (`tools/manifest.py candidate <dir>`),
-   another revision, an image without this key's public half -- then signs every manifest
-   (`sig` and `sig2`), verifies each back, writes and verifies the signed
-   `firmware-index.json` (one row for every image, [fork.md](fork.md)), and checks the asset
-   count against GitHub's limit of 1 000 per release.
-3. **Upload as a draft.** Add `RELEASE_NOTES.md` to the assembled directory and rerun with `-p`,
-   or run the `gh release create ... --draft` it prints. Nobody sees a draft and no node
-   fetches one.
-4. **Publish.** `gh release edit <tag> --repo sweden-mesh/<repository> --draft=false`. The
-   release must be the repository's *latest*: the nodes' channel is
+1. **Build, in GitHub Actions.** Each base's `.github/workflows/fork-matrix.yml`, run by hand with
+   the ref, the revision (`lou-24`) and the release key's *public* half, leaves one artifact,
+   `candidate-lou-24`: the images, each Observer image's unsigned manifest with its two aliases,
+   and `SHA256SUMS`.
+2. **Sign, on the release host.** `tools/lou-tool.sh release-candidate.sh -c <candidate> -t
+   v1.19.0-lou-24 -k <absolute key path>` in the base (`-r sweden-mesh/MeshCore-lou-core` in core).
+   It refuses an image baked for another repository's channel and a set that does not hold
+   together, then signs every manifest (`sig` and `sig2`), verifies each back, writes and verifies
+   the signed `firmware-index.json` ([fork.md](fork.md)), and checks the asset count against
+   GitHub's limit of 1 000 per release.
+3. **Upload as a draft**, then **publish** as the repository's *latest*: the nodes' channel is
    `releases/latest/download/`, and every node with `ota.auto on` takes it from that moment.
+4. **The old channel.** For each lou release until the first release after 2027-12-31, the old
+   `beta` and then, after a soak, the old prod channel get pointer releases (`tools/manifest.py
+   pointer`).
 
 ### Testing a candidate before it is released
 
@@ -329,7 +323,7 @@ is offered it.
 - **From lou-21 on**, on a released image: `ota branch beta`, `ota update`, and
   `ota branch prod` afterwards. This needs a pre-release tagged `beta` that holds the
   candidate's manifests. `release-candidate.sh` does not make one: its tag must end in
-  `lou-<nn>` or `lou-<nn>rc[<n>]`.
+  `lou-<nn>` or `lou-<nn>rc[<n>]`. [release.md](release.md), step 6, makes it.
 
 The release key is made once (`tools/manifest.py --keygen ~/.config/mccontrol/release.key`,
 mode 600) and is read by `release-candidate.sh` alone; it is never in a repository, a CI secret
