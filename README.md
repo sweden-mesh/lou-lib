@@ -1,12 +1,28 @@
 # lou-lib
 
-The shared code of the lou firmware: the helpers that
-[MeshCore-lou-core](https://github.com/sweden-mesh/MeshCore-lou-core) and
-[MeshCore-lou-observer](https://github.com/sweden-mesh/MeshCore-lou-observer) both use, kept here
-once instead of copied between the two. It is a PlatformIO library named `lou`.
+The shared code of the lou firmware: the helpers, host suites, tools and docs that
+[MeshCore-lou-core](https://github.com/sweden-mesh/MeshCore-lou-core),
+[MeshCore-lou-observer](https://github.com/sweden-mesh/MeshCore-lou-observer) and
+[MeshCore-lou-gdpr](https://github.com/sweden-mesh/MeshCore-lou-gdpr) all use, kept here
+once instead of copied between them. It is a PlatformIO library named `lou`.
 
 To flash a node, use the [firmware page](https://sweden-mesh.github.io/firmware/), not this
-repository.
+repository. This repository makes no releases and no images; the bases do.
+
+## The four repositories
+
+| repository | what it is | built on |
+|---|---|---|
+| [MeshCore-lou-core](https://github.com/sweden-mesh/MeshCore-lou-core) | repeaters without Wi-Fi and the companions; no pull OTA | MeshCore's `repeater-v*` tags |
+| [MeshCore-lou-observer](https://github.com/sweden-mesh/MeshCore-lou-observer) | the Observer repeaters, with signed pull OTA | agessaman's Observer, `observer-firmware` |
+| [MeshCore-lou-gdpr](https://github.com/sweden-mesh/MeshCore-lou-gdpr) | the same on the GDPR Observer | MeshCore-observer-gdpr's `gdpr-v*` tags |
+| lou-lib (this one) | the shared code, tests, tools and [docs](docs/README.md) | nothing |
+
+The lou documentation is in [docs/](docs/README.md): what each feature does, how to set up a
+repeater, remote control, OTA and the channels, and how the images are built. The old
+repository, [MeshCore-lou](https://github.com/sweden-mesh/MeshCore-lou), still holds every
+release up to lou-23 and is the update channel of the nodes in the field until the first
+release from the new repositories ([docs/README.md](docs/README.md)).
 
 ## It cannot be built on its own
 
@@ -108,6 +124,29 @@ python3 tools/test_check_stack_chain.py
 python3 tools/mcc3-vectors.py --check
 python3 tools/malive-vectors.py --check
 ```
+
+## Changing shared code
+
+1. Check out lou-lib next to the bases, with branch `main` of each base, and point each base at
+   it in its git-ignored `platformio.local.ini` (`[lou]` / `lib = symlink://../lou-lib`).
+2. Change the helper, suite or tool here. A helper is a header (or a `.cpp`) under
+   `src/helpers/`; its suite is under `test/`. Follow
+   [docs/fork-contributing.md](docs/fork-contributing.md).
+3. In each base: `tools/lou-tests.sh`, then that base's native envs (the list is in its
+   `.github/workflows/run-unit-tests.yml`), and a build of one board per combination it touches
+   (`tools/lou-tool.sh build-matrix.sh -c <combination> -b <env>`).
+4. Push a branch here. CI (`.github/workflows/ci.yml`) runs the tools' tests and, for each base
+   at the commit `ci.yml` names, the host suites and one ESP32 and one nRF52 build with this
+   branch in place of the pin. When a base's `main` moves, move that commit in `ci.yml` too.
+5. When it is on `main`, tag it (`lou-<nn>rc<n>`, `lou-<nn>` or `lou-<nn>.<k>`, annotated) with
+   `library.json`'s version moved to match.
+
+## Moving a base's pin
+
+In the base, change the tag in `[lou] lib = https://github.com/sweden-mesh/lou-lib.git#<tag>` in
+`platformio.ini`, on a branch. Its CI
+(`run-unit-tests.yml`, `fork-pr.yml`) then fetches that tag fresh. Merge when it is green. A
+change here reaches no image until a base has moved its pin.
 
 ## License
 
