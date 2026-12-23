@@ -1,12 +1,15 @@
 #!/bin/bash
 # Is there a new upstream for one of the fork's bases, and does it merge? (UPSTREAM-1)
 #
-#   tools/upstream-check.sh core|observer [<base-ref>]
+#   tools/upstream-check.sh core|observer|gdpr [<base-ref>]
 #
 #   core      upstream = the newest stock repeater release tag, repeater-v<x.y.z>, of
 #             meshcore-dev/MeshCore; base = fork/core
 #   observer  upstream = the head of agessaman/MeshCore's observer-firmware branch;
 #             base = fork/observer
+#   gdpr      upstream = the newest release tag, gdpr-v<x.y.z>-<n>, of
+#             sweden-mesh/MeshCore-observer-gdpr (its releases, never its branches, and never
+#             agessaman directly); base = main
 #   base-ref  what to merge into (default origin/<base>); a test can pass an older commit
 #
 # "New" means: not already an ancestor of the base. When it is new, a branch
@@ -18,7 +21,7 @@
 # Exit status 0 in all three cases; anything else is an error in the script itself.
 set -euo pipefail
 
-kind="${1:?usage: tools/upstream-check.sh core|observer [<base-ref>]}"
+kind="${1:?usage: tools/upstream-check.sh core|observer|gdpr [<base-ref>]}"
 case "$kind" in
   core)
     url=https://github.com/meshcore-dev/MeshCore.git
@@ -38,6 +41,16 @@ case "$kind" in
     ref=$(git rev-parse FETCH_HEAD)
     name=$(git rev-parse --short=8 "$ref")
     message="Merge observer-firmware $name: the Observer as of $(git log -1 --format=%cs "$ref")"
+    ;;
+  gdpr)
+    url=https://github.com/sweden-mesh/MeshCore-observer-gdpr.git
+    base="${2:-origin/main}"
+    tag=$(git ls-remote --tags --refs "$url" 'gdpr-v*' | awk '{print $2}' | sed 's#refs/tags/##' \
+          | grep -E '^gdpr-v[0-9]+\.[0-9]+\.[0-9]+-[0-9]+$' | sort -V | tail -1)
+    [ -n "$tag" ] || { echo "no gdpr-v* tag at $url" >&2; exit 2; }
+    git fetch -q --no-tags "$url" "refs/tags/$tag:refs/tags/$tag"
+    ref="$tag"; name="$tag"
+    message="Merge $tag: MeshCore-observer-gdpr ${tag#gdpr-v} under the fork"
     ;;
   *) echo "unknown kind: $kind" >&2; exit 2 ;;
 esac
