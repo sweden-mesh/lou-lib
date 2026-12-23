@@ -1,0 +1,59 @@
+# The repeater boards that get other images than one asarrc with everything in it, and what each of
+# their images leaves out. A board that is not here gets asarrc, whole. A board that is here gets
+# the combinations of its lines and no other. Read by board_images.py, for the build plan, the pull
+# request check, the release and its firmware-combinations.json (docs/release.md).
+#
+#   <board>  <combination>  [<part left out> ...]
+#
+# Every combination that fits its board is built (operator 2026-12-23). An image that does not fit
+# whole leaves out as few parts as it can, first those an owner misses least: get-config, retx,
+# filter, at, trigger, mesh-clock, ladder, and upkeep last (the battery cut-off and the radio
+# watchdog; retx, filter and mesh-clock go with it). At least 200 bytes stay free.
+# What each part is: PARTS in board_images.py. Sizes measured at lou-24rc9, L24-81.
+
+# ESP32, 1 310 720 bytes of app slot: asarrc is up to 2.4 KB over with get config.
+Station_G2_repeater                asarrc  get-config
+Station_G2_logging_repeater        asarrc  get-config
+Station_G3_ESP32_repeater          asarrc  get-config
+Station_G3_ESP32_logging_repeater  asarrc  get-config
+
+# ESP32-C3, the same slot. asarrc is over by 16 816 bytes (Xiao), 2 560 (sx1262) and 912 (sx1268)
+# with every part left out, and the Xiao's arrc by 10 528.
+Xiao_C3_repeater           as
+Xiao_C3_repeater           ar
+Xiao_C3_repeater           rc    get-config filter ladder
+Xiao_C3_repeater           asar  get-config retx
+Xiao_C3_repeater           asrc  get-config retx filter at ladder
+Tenstar_C3_sx1262_repeater as
+Tenstar_C3_sx1262_repeater ar
+Tenstar_C3_sx1262_repeater rc
+Tenstar_C3_sx1262_repeater asar
+Tenstar_C3_sx1262_repeater asrc  get-config retx
+Tenstar_C3_sx1262_repeater arrc  get-config retx filter at mesh-clock ladder upkeep
+Tenstar_C3_sx1268_repeater as
+Tenstar_C3_sx1268_repeater ar
+Tenstar_C3_sx1268_repeater rc
+Tenstar_C3_sx1268_repeater asar
+Tenstar_C3_sx1268_repeater asrc  get-config
+Tenstar_C3_sx1268_repeater arrc  get-config retx filter at trigger mesh-clock ladder
+
+# STM32WLE5, 229 376 bytes of flash. With every part left out arrc is over by 8 296-8 368 bytes, and on
+# the Wio-E5 mini rc by 2 864, asrc by 6 192 and arrc by 15 696.
+RAK_3x72_repeater     as
+RAK_3x72_repeater     ar    get-config
+RAK_3x72_repeater     rc    get-config retx filter at mesh-clock ladder
+RAK_3x72_repeater     asar  retx filter upkeep
+RAK_3x72_repeater     asrc  get-config retx filter at mesh-clock ladder upkeep
+Tiny_Relay_repeater   as
+Tiny_Relay_repeater   ar    get-config
+Tiny_Relay_repeater   rc    get-config retx filter at mesh-clock ladder
+Tiny_Relay_repeater   asar  retx filter upkeep
+Tiny_Relay_repeater   asrc  get-config retx filter at mesh-clock ladder upkeep
+wio-e5_repeater       as
+wio-e5_repeater       ar    get-config
+wio-e5_repeater       rc    get-config retx filter at mesh-clock ladder
+wio-e5_repeater       asar  retx filter upkeep
+wio-e5_repeater       asrc  get-config retx filter at mesh-clock ladder upkeep
+wio-e5-mini_repeater  as
+wio-e5-mini_repeater  ar    get-config retx filter trigger
+wio-e5-mini_repeater  asar  get-config retx filter trigger upkeep

@@ -33,7 +33,7 @@ COMP="${3:-}"   # --from only: the saved companion dry run
 plan() {
   local src="$1" base="$2" b=() have keep="" skip="" e
   if [ -n "${BOARDS:-}" ] && [ "$BOARDS" != all ]; then
-    if [ $FROM -eq 1 ]; then have=$(awk '{print $1}' "$src"); else have=$(cd "$src" && LOU_BASE=. bash "$TOOLS/build-matrix.sh" -n -c ar -b all | awk '{print $1}'); fi
+    if [ $FROM -eq 1 ]; then have=$(awk '{print $1}' "$src"); else have=$(cd "$src" && LOU_BASE=. bash "$TOOLS/build-matrix.sh" -n -b all | awk '{print $1}'); fi
     for e in $BOARDS; do
       # A companion is no board of either repeater base, and its own plan says what it builds.
       case "$e" in *_companion_radio_*) continue ;; esac

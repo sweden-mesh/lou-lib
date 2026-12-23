@@ -12,7 +12,7 @@ right file for your board.
 
 | repository | built on (upstream) | boards | images | updates |
 |---|---|---|---|---|
-| [MeshCore-lou-core](https://github.com/sweden-mesh/MeshCore-lou-core) | [MeshCore](https://github.com/meshcore-dev/MeshCore), its `repeater-v*` release tags (1.19.0 today) | 98 repeater boards (ESP32, nRF52, RP2040, STM32; the images have no Wi-Fi) and 90 companion boards | `asarrc` on 94 repeater boards, `asar` or `asrc` on the 4 STM32WLE5 boards, `co` companions | no pull OTA: by cable, or Bluetooth DFU on nRF52 |
+| [MeshCore-lou-core](https://github.com/sweden-mesh/MeshCore-lou-core) | [MeshCore](https://github.com/meshcore-dev/MeshCore), its `repeater-v*` release tags (1.19.0 today) | 98 repeater boards (ESP32, nRF52, RP2040, STM32; the images have no Wi-Fi) and 90 companion boards | `asarrc` on 91 repeater boards, every combination that fits on the 3 ESP32-C3 and the 4 STM32WLE5 boards ([fork.md](fork.md)), `co` companions | no pull OTA: by cable, or Bluetooth DFU on nRF52 |
 | [MeshCore-lou-observer](https://github.com/sweden-mesh/MeshCore-lou-observer) | [agessaman's MeshCore Observer](https://github.com/agessaman/MeshCore), branch `observer-firmware` | 34 ESP32 Observer repeater boards | `asarrc` | signed pull OTA over Wi-Fi from this repository's releases |
 | [MeshCore-lou-gdpr](https://github.com/sweden-mesh/MeshCore-lou-gdpr) | [MeshCore-observer-gdpr](https://github.com/sweden-mesh/MeshCore-observer-gdpr), its `gdpr-v*` release tags | 36 ESP32 Observer repeater boards | `asarrc` | signed pull OTA over Wi-Fi from this repository's releases |
 | [lou-lib](https://github.com/sweden-mesh/lou-lib) | none | none: built inside each base | none | none |

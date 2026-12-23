@@ -292,7 +292,8 @@ class Release(Case):
             self.assertEqual(run("verify", os.path.join(out, f"{ENV}-{features}.json"), self.pub).returncode, 0)
             self.assertEqual((m["fileName"], m["features"]), (image, features))
         self.assertEqual(sorted(n for n in os.listdir(out) if n.endswith(".json")),
-                         [f"{ENV}-ar.json", f"{ENV}-arrc.json", f"{ENV}-rc.json", "firmware-index.json"])
+                         [f"{ENV}-ar.json", f"{ENV}-arrc.json", f"{ENV}-rc.json",
+                          "firmware-combinations.json", "firmware-index.json"])
         index = os.path.join(out, "firmware-index.json")
         self.assertEqual(run("verify-index", index, self.pub).returncode, 0)
         self.assertEqual((load(index)["repo"], load(index)["lineage"]), (REPO, "observer"))

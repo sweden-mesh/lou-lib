@@ -2,8 +2,9 @@
 
 > In every image of this fork, from lou-21 ([fork.md](fork.md)). The radio watchdog is in the
 > images without Wi-Fi only: the Observer images have the Observer's own, `radio.watchdog`.
-> Three core `arrc` images have no upkeep, for want of flash: RAK 3x72, Tiny Relay and Wio-E5
-> (`NO_FORK_UPKEEP`, `tools/build-matrix.sh`); their `ar` and `rc` images have it.
+> Eight core images have no upkeep, for want of flash: `asar` and `asrc` of the STM32WLE5 boards
+> (the Wio-E5 mini has no `asrc`) and `arrc` of the Tenstar C3 sx1262 ([fork.md](fork.md)); the
+> other images of these boards have it.
 
 Four rules that keep a repeater on the mesh without a visit. Each is a setting, kept in the
 file `/upkeep`, and each can be changed over the command plane ([mqtt-control.md](mqtt-control.md)).
@@ -100,8 +101,8 @@ set, only forward and only by more than two minutes; a clock that is ahead comes
 owner's signed `time`. An Observer image takes it only until its time server has answered. A node
 whose name and position fill the advert has no room for the tag and offers none. No new packets:
 the tag rides the adverts the node sends anyway. Images without the command plane have no command
-key and neither offer nor take; nor does the Wio-E5 mini's `rc` image, for want of flash
-(`NO_FORK_MESH_CLOCK`).
+key and neither offer nor take; nor do the images built without it, for want of flash
+(`mesh-clock` in [fork.md](fork.md)).
 
 From lou-24 a clock that runs ahead also comes back from the mesh. An Observer image whose time
 server has answered makes the tag of each advert whose timestamp is odd under `mcc3/clock-ntp|`
@@ -167,8 +168,8 @@ set retx.window <10-3600>  seconds, 60 by default
 ```
 
 A dropped retransmit is airtime saved, and a flood that only this node would have carried further
-is lost: whether either rule helps is a matter for the before-and-after nights. The Wio-E5 mini's
-`rc` image has neither, for want of flash (`NO_FORK_RETX`).
+is lost: whether either rule helps is a matter for the before-and-after nights. Some images
+of the smallest boards have neither, for want of flash (`retx` in [fork.md](fork.md)).
 
 ## The loop task's stack
 

@@ -10,6 +10,8 @@
 # - the index lists exactly the repeater images;
 # - a companion image of another revision is refused, as any image is;
 # - an ESP32 image larger than the app slot of its own partition table is refused (L24-79);
+# - a board of tools/board-images.txt without one of its images is refused, and the signed list of
+#   combinations is among the release's files (L24-81);
 # - a relative -k key path is resolved against the caller's working directory (L24-68);
 # - an Observer image is released to the repository whose channel it carries, and refused for
 #   another one (Observer and gdpr images have the same names).
@@ -58,6 +60,21 @@ rm -rf "$W/out"
 if out=$(run); then bad "an image one byte over its app slot was accepted"; fi
 echo "$out" | grep -q "does not fit its app slot" || bad "the refusal of a too large image does not say why: $out"
 
+# A board asarrc does not fit has all its images, or there is no release.
+split=()
+for c in $("$PY" "$TOOLS/board_images.py" flags | awk '$1 == "wio-e5_repeater" {print $2}'); do
+  split+=("wio-e5_repeater-stm32wle5jc-v1.19.0-lou-99rc-$c-0123456.bin")
+done
+make_candidate "$CORE" "${split[@]}"
+out=$(run) || bad "a split board with all its images was refused: $out"
+rows=$("$PY" -c 'import json,sys; print(len(json.load(open(sys.argv[1]))["images"]))' "$W/out/firmware-combinations.json" 2>/dev/null || true)
+[ "$rows" = $((${#split[@]} + 1)) ] || bad "firmware-combinations.json has '$rows' rows for ${#split[@]} images and one more"
+grep -q firmware-combinations.json "$W/out/SHA256SUMS" || bad "firmware-combinations.json is not in SHA256SUMS"
+make_candidate "$CORE" "${split[@]:1}"
+rm -rf "$W/out"
+if out=$(run); then bad "a split board without one of its images was accepted"; fi
+echo "$out" | grep -q "does not have the images it should" || bad "the refusal of a missing image does not say why: $out"
+
 # A relative -k is the caller's: the script works inside the candidate, so it must not move.
 make_candidate "$CORE"
 out=$(cd "$W" && PYTHON="$PY" bash "$TOOLS/release-candidate.sh" -c cand -t v1.19.0-lou-99rc -k test.key -o "$W/out" \
@@ -87,4 +104,5 @@ echo "$out" | grep -q "baked for another OTA channel than sweden-mesh/MeshCore-l
 
 [ "$fails" = 0 ] || exit 1
 echo "release-candidate.sh: companion images are release files, not index rows; another revision's is refused;"
+echo "  a split board without one of its images is refused;"
 echo "  an Observer image goes to the repository whose channel it carries and is refused by another"

@@ -890,8 +890,8 @@ get announce.critical        # > 3400
 
 A battery reading of 0 (a board that cannot read its battery) switches both off. The two
 settings are kept in `/mqttcontrol` version 9; they are not under `cmd`, so the owner may change
-them over the mesh road. They exist on images with the ladder only: the three STM32WLE5 `arrc`
-images (built with `NO_FORK_LADDER`) flood every 23 hours whatever the battery. `set cmd.debug on`
+them over the mesh road. They exist on images with the ladder only: the images built
+without it (`ladder` in [fork.md](fork.md)) flood every 23 hours whatever the battery. `set cmd.debug on`
 prints `mcc: report: battery 3350 mV: 1 zero-hop try, no fallback, no 12 h rate` when the rule
 applies.
 
@@ -1031,7 +1031,7 @@ the owner does, and then only a serial visit gets the node back.
 `at` holds a command and runs it once the node's clock reaches a stated moment. Use it for a
 change that must take effect on many nodes at the same time, such as a channel or scope
 cut-over. Send each node its own `at` well before the moment, at whatever pace the plane allows.
-The STM32WLE5 boards' `asrc` images have no `at`, for want of flash (`NO_FORK_AT`): they refuse it
+Some images of the smallest boards have no `at`, for want of flash ([fork.md](fork.md)): they refuse it
 as a command the plane does not know.
 
 ```

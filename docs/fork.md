@@ -16,21 +16,34 @@ What each release builds:
 | base | boards | lou-20 | lou-21 | lou-22 |
 |---|---|---|---|---|
 | Observer ([MeshCore-lou-observer](https://github.com/sweden-mesh/MeshCore-lou-observer)) | 33 ESP32 repeater boards | `ar`, `rc`, `arrc` | `arrc` | `asarrc` |
-| core MeshCore ([MeshCore-lou-core](https://github.com/sweden-mesh/MeshCore-lou-core)) | 89 boards (the base's `scripts/boards-core.txt`) | `ar`, `rc`, `arrc` | `ar`, `rc`, `arrc` | `asarrc` |
-| core MeshCore | the 4 STM32WLE5 boards: RAK3x72, Tiny Relay, Wio-E5, Wio-E5 mini | `ar`, `rc`, `arrc` (not the Wio-E5 mini) | the same | `asar` and `asrc` (the Wio-E5 mini `asar` only: `asrc` is 3 632 B over on 1.19) |
+| core MeshCore ([MeshCore-lou-core](https://github.com/sweden-mesh/MeshCore-lou-core)) | 91 boards (the base's `scripts/boards-core.txt` without the seven below) | `ar`, `rc`, `arrc` | `ar`, `rc`, `arrc` | `asarrc` |
+| core MeshCore | the 3 ESP32-C3 boards: Xiao C3, Tenstar C3 with sx1262 and with sx1268 | `ar`, `rc`, `arrc` | the same | `asarrc`, which does not fit; from lou-24 as below |
+| core MeshCore | the 4 STM32WLE5 boards: RAK3x72, Tiny Relay, Wio-E5, Wio-E5 mini | `ar`, `rc`, `arrc` (not the Wio-E5 mini) | the same | `asar` and `asrc` (the Wio-E5 mini `asar` only); from lou-24 as below |
 
-The STM32WLE5 boards have 229 376 bytes of flash. `asarrc` is 15-23 KB over even with every
-optional part left out; `asar` and `asrc` fit (93.5-98.1 % of flash) when built without the
-reporting ladder, upkeep, the owner's mesh clock, the retransmit rules and the forwarding filter
-(`tools/build-matrix.sh`, the `SMALL` boards). From lou-23 their `asrc` images are built without
-`at` as well (`NO_FORK_AT`, 1.4-1.5 KB over with it), and the Wio-E5 mini's `asar` without the two
-triggers (`NO_FORK_TRIGGER`, 1 296 B over with them): it still answers every test, it only cannot
-send one.
+From lou-24 a board that `asarrc` does not fit gets every combination that does (operator
+2026-12-23). An image that does not fit whole is built without as few parts as possible, first
+those an owner misses least. `tools/board-images.txt` is the list, one line per image, and the only
+place it is kept:
 
-From lou-24 eight images are built without `get config` (`NO_FORK_GET_CONFIG`, 2.6-3.1 KB): the
-Station G2 and G3 (`asarrc`, with and without logging), whose application partition is
-1 310 720 bytes, the RAK3x72, Tiny Relay and Wio-E5 `asrc`, and the Wio-E5 mini `asar`. They answer
-`??: config`, and every setting still answers its own `get`.
+| board | images | left out |
+|---|---|---|
+| Xiao C3 | `as`, `ar`, `rc`, `asar`, `asrc` | `rc`: get-config, filter, ladder; `asar`: get-config, retx; `asrc`: get-config, retx, filter, at, ladder |
+| Tenstar C3 sx1262 | `as`, `ar`, `rc`, `asar`, `asrc`, `arrc` | `asrc`: get-config, retx; `arrc`: everything but the triggers |
+| Tenstar C3 sx1268 | the same | `asrc`: get-config; `arrc`: everything but upkeep |
+| RAK3x72, Tiny Relay, Wio-E5 | `as`, `ar`, `rc`, `asar`, `asrc` | `ar`: get-config; `rc`: everything but upkeep; `asar`: upkeep, retx, filter; `asrc`: everything |
+| Wio-E5 mini | `as`, `ar`, `asar` | `ar`: get-config, retx, filter, trigger; `asar`: those and upkeep |
+
+The parts, each with its build flag (`NO_FORK_<PART>`): `get-config` (`get config`), `at`, `trigger`
+(`trigger test`, `trigger private`), `retx` (`retx.*`), `filter`, `mesh-clock` (`clock.mesh`),
+`ladder` (the reports to an Observer node nearby; without it the node floods every 23 hours) and
+`upkeep` (the battery cut-off, the radio watchdog and the advert limits; `retx`, `filter` and
+`mesh-clock` are built on it and go with it). A command of a part that is not there is answered as
+stock MeshCore answers it (`??: config`, `unknown config: retx.dups 2`, `Unknown command`); over
+the command plane `at` is refused as not allowed. An app slot is 1 310 720 bytes on the ESP32-C3
+and the STM32WLE5 has 229 376 bytes of flash.
+
+The Station G2 and G3 (with and without logging), whose application partition is 1 310 720 bytes
+too, have `asarrc` without `get config`. Every setting still answers its own `get`.
 
 An Observer node on an older image reaches the full image by its ordinary update, through an alias
 manifest: a node on `ar` or `rc` (up to lou-20) or `arrc` (lou-21) asks for its own combination
@@ -55,8 +68,8 @@ A core image also carries RX power saving, from IoTThinks' PowerSaving 18: the r
 between short listening windows, off until `set radio.rxps` switches it on (MeshCore-lou-core's
 [rx-power-saving.md](https://github.com/sweden-mesh/MeshCore-lou-core/blob/main/docs/rx-power-saving.md)). An Observer image does not: its Wi-Fi draws far more than the radio.
 
-Every image of this fork carries upkeep from lou-21 ([upkeep.md](upkeep.md)), except the small
-STM32WLE5 images: a battery cut-off for forwarding, on by default; a radio watchdog in the images
+Every image of this fork carries upkeep from lou-21 ([upkeep.md](upkeep.md)), except the few the
+table above names: a battery cut-off for forwarding, on by default; a radio watchdog in the images
 without Wi-Fi; a random spread on the node's own flood advert; and a per-sender advert limit, off
 by default.
 
@@ -82,7 +95,8 @@ The switches are passed by the build script, never written into a variant's
 `platformio.ini`, so every board builds every combination unchanged.
 `tools/build-matrix.sh`, run in a base through its `tools/lou-tool.sh`, builds what that base
 releases (`asarrc` for the 33 Observer boards in MeshCore-lou-observer and MeshCore-lou-gdpr,
-`asarrc` × `scripts/boards-core.txt` and the small boards' combinations in MeshCore-lou-core),
+`asarrc` × `scripts/boards-core.txt` in MeshCore-lou-core, with the combinations of `tools/board-images.txt`
+for the boards in it),
 or the combinations and boards named with `-c` and `-b`:
 
 ```sh
@@ -103,7 +117,7 @@ then one artifact, `candidate-<revision>`, with every image, every Observer imag
 manifest and its two aliases, and `SHA256SUMS`. It signs nothing and publishes nothing; the
 release step on the release host does both. Every pull request into a base's `main` and every
 push to it runs `.github/workflows/fork-pr.yml`: a compile of each combination on one ESP32 and
-one nRF52 board, on core also the eight boards with the least flash to spare, as a release builds them
+one nRF52 board, on core also every image of the boards in `tools/board-images.txt`, as a release builds them
 (`tools/ci-pr-plan.sh`), and in the Observer bases the XIAO S3 WIO image built
 as a release builds it, checked free of debug lines by `tools/check-quiet-image.sh`.
 Every ESP32 image built is checked against the app slot of its own partition table
@@ -242,4 +256,6 @@ board, base, features, MCU, version, file, URL, SHA-256, the form (`bin`, `merge
 `zip`) and how to flash it, and for Observer images the manifest it asks for -- and `sig`, the
 release key's Ed25519 signature over the rest as canonical JSON (keys sorted, no spaces,
 ASCII). A page reads that one file and never parses an image name;
-`tools/manifest.py verify-index` checks it. `release-candidate.sh` writes it.
+`tools/manifest.py verify-index` checks it. `release-candidate.sh` writes it, and beside it
+`firmware-combinations.json`: the combinations each board has and what each leaves out
+([release.md](release.md), "The list of combinations").

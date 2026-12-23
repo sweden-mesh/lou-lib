@@ -173,7 +173,7 @@ Build one candidate in each repository. CI builds; it never signs, tags or publi
 
    ```
    OK: 68 builds default to prod (https://github.com/sweden-mesh/MeshCore-lou-observer/releases/latest/download) and carry all named channels
-   release v1.19.0-lou-24 to sweden-mesh/MeshCore-lou-observer: 206 assets in …/out-obs (136 signed manifests, 102 of them aliases, firmware-index.json), key 38A263C44AF0...
+   release v1.19.0-lou-24 to sweden-mesh/MeshCore-lou-observer: 207 assets in …/out-obs (136 signed manifests, 102 of them aliases, firmware-index.json, firmware-combinations.json), key 38A263C44AF0...
    to upload as a draft: (cd …/out-obs && gh release create v1.19.0-lou-24 --repo sweden-mesh/MeshCore-lou-observer …)
    ```
    (The counts are lou-24rc2's: 34 boards, 136 manifests.)
@@ -191,7 +191,8 @@ Build one candidate in each repository. CI builds; it never signs, tags or publi
    <repository>'s`. It means the candidate is for another repository. Observer and gdpr images have the
    same names, and `sig2` does not cover the lineage, so never work around this check. Other
    refusals: a hash that is not what `SHA256SUMS` says, an image of another revision, an Observer
-   image without this key's public half, a manifest that does not fit its image.
+   image without this key's public half, a manifest that does not fit its image, an ESP32 image
+   larger than its app slot, a board of `tools/board-images.txt` with an image missing or one too many.
 5. Do the size gate. Compare the candidate with the previous release's candidate:
 
    ```bash
@@ -205,6 +206,42 @@ Build one candidate in each repository. CI builds; it never signs, tags or publi
 6. Check the count against GitHub's limit of 1 000 assets for each release: `ls "$W/out-obs" | wc -l`.
    The script also refuses more than 1 000.
 7. Put the release notes in each out directory as `RELEASE_NOTES.md`.
+
+### The list of combinations: `firmware-combinations.json`
+
+Most boards have one repeater image, `asarrc`. A board that image does not fit has every combination
+that fits, some of them with a part left out (operator 2026-12-23). `tools/board-images.txt` is the
+one source: the build plan, the pull request check, the refusal above and this file are all made from
+it. `release-candidate.sh` writes the file into the out directory, so it is an asset of each release
+from lou-24, beside `firmware-index.json`:
+
+```json
+{
+ "format": 1,
+ "release": "v1.19.0-lou-24",
+ "parts": {"at": "at, a remote command held until a set time", "…": "…"},
+ "images": [
+  {"board": "RAK_4631_repeater", "features": "asarrc", "leftOut": []},
+  {"board": "wio-e5_repeater", "features": "asrc", "leftOut": ["ladder", "upkeep", "…"]}
+ ],
+ "repo": "sweden-mesh/MeshCore-lou-core",
+ "lineage": "core",
+ "sig": "<128 hex>"
+}
+```
+
+- `images`: one row per board and combination in the release, by board and then in the order `as`,
+  `ar`, `rc`, `asar`, `asrc`, `arrc`, `asarrc`. A combination with no row does not fit that board.
+  `board` and `features` are those of `firmware-index.json`, which has the files. Companion images are
+  not in it.
+- `leftOut`: the parts this image is built without, as keys of `parts`; empty when it has everything
+  its features bring. A part that belongs to a feature the image does not have is not named (an `asar`
+  image has no `at`, and does not say so).
+- `parts`: every part that can be left out, each with a short English text. A page with texts of its
+  own uses the keys: `get-config`, `at`, `trigger`, `retx`, `filter`, `mesh-clock`, `ladder`, `upkeep`.
+- `sig`: as in `firmware-index.json`; `tools/manifest.py verify-index` checks either file.
+
+A reader ignores a key it does not know; `format` changes only if one of these changes meaning.
 
 ## 5. Bench the candidate
 
@@ -264,10 +301,10 @@ Do this for core and then for Observer. Use the commit that CI built (step 3.2).
    # the first time only:
    gh release create beta -R sweden-mesh/MeshCore-lou-observer --target main --prerelease \
      --title "beta (lou-24)" --notes "The beta channel: the manifests of the build on test." \
-     $(ls "$W"/out-obs/*.json | grep -v '/firmware-index\.json$')
+     $(ls "$W"/out-obs/*.json | grep -v '/firmware-')
    # every later time:
    gh release upload beta -R sweden-mesh/MeshCore-lou-observer --clobber \
-     $(ls "$W"/out-obs/*.json | grep -v '/firmware-index\.json$')
+     $(ls "$W"/out-obs/*.json | grep -v '/firmware-')
    gh release edit beta -R sweden-mesh/MeshCore-lou-observer --title "beta (lou-24)"
    ```
    Do not move the `beta` tag: moving a tag needs a force-push, and the nodes read only the

@@ -24,7 +24,8 @@
 # Refuses, before signing anything, a set that does not hold together: a file that is not
 # what SHA256SUMS says, an Observer image without its manifest or a manifest without its
 # image, a manifest not named for its variant, an image of another revision, an ESP32 image
-# too large for the app slot of its own partition table (tools/check_app_slot.py), an image baked
+# too large for the app slot of its own partition table (tools/check_app_slot.py), a board of
+# tools/board-images.txt without one of its images or with one it does not name, an image baked
 # for another OTA channel than this repository's (tools/verify_ota_channel.py --repo, on every
 # Observer image and every image that carries a channel tag: Observer and gdpr images have the
 # same names, and sig2 does not cover the lineage), or an Observer
@@ -32,7 +33,8 @@
 # here). An Observer arrc image has, beside its own manifest, an alias for the board's ar
 # and rc nodes (tools/manifest.py): one that leaves either without a manifest is refused.
 # Then signs every manifest (tools/manifest.py sign), verifies each signature back, writes
-# and verifies the signed index the web page reads (firmware-index.json), and counts the
+# and verifies the signed index the web page reads (firmware-index.json) and the signed list of
+# each board's combinations and what each leaves out (firmware-combinations.json), and counts the
 # assets against GitHub's limit.
 set -euo pipefail
 TOOLS="$(cd "$(dirname "$0")" && pwd)"
@@ -85,6 +87,8 @@ if [ -n "$baked" ]; then
 fi
 # A merged image carries its partition table: the app must fit its slot (L24-79).
 [ -z "$merged" ] || "$PY" "$TOOLS/check_app_slot.py" $merged >&2 || fail "an image above does not fit its app slot"
+# A board asarrc does not fit has every image tools/board-images.txt gives it, and no other.
+"$PY" "$TOOLS/board_images.py" check . >&2 || fail "a board above does not have the images it should"
 for img in $(echo "$images" | grep '_observer_mqtt-.*\.bin$' || true); do
   grep -qa "$PUB" "$img" || fail "$img does not carry the public key of $KEY"
 done
@@ -118,6 +122,9 @@ rows=$("$PY" -c 'import json,sys; print(" ".join(sorted(r["file"] for r in json.
 # never fetched by a node: they are release files, not rows of the index the nodes and the page read.
 files=$(cd "$OUT" && ls | grep -E '\.(bin|uf2|zip|hex)$' | grep -v '_companion_radio_' | LC_ALL=C sort | tr '\n' ' ' | sed 's/ $//')
 [ "$rows" = "$files" ] || fail "firmware-index.json does not list exactly the release's images"
+"$PY" "$TOOLS/board_images.py" list "$OUT" "$TAG" "$KEY" "$REPO" >/dev/null
+"$PY" "$TOOLS/manifest.py" verify-index "$OUT/firmware-combinations.json" "$PUB" >/dev/null \
+  || fail "firmware-combinations.json did not verify after signing"
 
 cd "$OUT"
 sha256sum * > SHA256SUMS
@@ -126,7 +133,7 @@ count=$(ls | wc -l)
 # `|| true`: under pipefail a candidate without manifests, or without aliases, must not stop here.
 signed=$({ ls "$CAND"/*.unsigned.json 2>/dev/null || true; } | wc -l)
 aliases=$({ grep -l '"aliasOf"' "$CAND"/*.unsigned.json 2>/dev/null || true; } | wc -l)
-echo "release $TAG to $REPO: $count assets in $OUT ($signed signed manifests, $aliases of them aliases, firmware-index.json), key ${PUB:0:12}..."
+echo "release $TAG to $REPO: $count assets in $OUT ($signed signed manifests, $aliases of them aliases, firmware-index.json, firmware-combinations.json), key ${PUB:0:12}..."
 # A release is a full release: the OTA channel is releases/latest/download, which skips
 # pre-releases. A release candidate is a pre-release for that very reason.
 cmd=(gh release create "$TAG" --repo "$REPO" --title "$TAG" --notes-file RELEASE_NOTES.md --draft $PRE)

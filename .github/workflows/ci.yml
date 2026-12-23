@@ -31,6 +31,8 @@ jobs:
         run: bash tools/check-release-candidate.sh
       - name: verify_ota_channel.py
         run: python3 tools/verify_ota_channel.py --self-test
+      - name: The boards that get other images than asarrc
+        run: python3 tools/test_board_images.py
       - name: check_app_slot.py
         run: python3 tools/test_check_app_slot.py
       - name: Stack checks

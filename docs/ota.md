@@ -345,7 +345,7 @@ The full procedure, with the commands, the checks and the operator's go points, 
    v1.19.0-lou-24 -k <absolute key path>` in the base (`-r sweden-mesh/MeshCore-lou-core` in core).
    It refuses an image baked for another repository's channel and a set that does not hold
    together, then signs every manifest (`sig` and `sig2`), verifies each back, writes and verifies
-   the signed `firmware-index.json` ([fork.md](fork.md)), and checks the asset count against
+   the signed `firmware-index.json` and `firmware-combinations.json` ([fork.md](fork.md)), and checks the asset count against
    GitHub's limit of 1 000 per release.
 3. **Upload as a draft**, then **publish** as the repository's *latest*: the nodes' channel is
    `releases/latest/download/`, and every node with `ota.auto on` takes it from that moment.

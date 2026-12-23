@@ -1,8 +1,8 @@
 # The forwarding filter
 
 > In every image of this fork with upkeep, from lou-21 ([upkeep.md](upkeep.md)). Off until a rule
-> is added: with no rules the node forwards as upstream does. The Wio-E5 mini's `rc` image has no
-> filter, for want of flash (`NO_FORK_FILTER`).
+> is added: with no rules the node forwards as upstream does. Some images of the smallest
+> boards have no filter, for want of flash ([fork.md](fork.md)).
 
 Up to 8 rules decide which packets this repeater does not pass on. Each rule is a set of
 conditions that must all hold. A new rule is a **dry run**: it counts what it would drop and drops

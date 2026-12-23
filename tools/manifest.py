@@ -9,7 +9,7 @@ the release key is (TODO 22a rulings 15, 22; docs/ota.md).
     manifest.py sign <unsigned.json> <image.bin> <file-url> <release-key-file> <out.json>
     manifest.py verify <manifest.json> <release-pubkey-hex>
     manifest.py index <release-dir> <tag> <base-url> <release-key-file> [<owner/repo>]
-    manifest.py verify-index <firmware-index.json> <release-pubkey-hex>
+    manifest.py verify-index <firmware-index.json|firmware-combinations.json> <release-pubkey-hex>
     manifest.py pointer <signed-release-dir> <out> <release-pubkey-hex> [--old <list>] [--online]
                         [--tag <tag>]
     manifest.py --pubkey <release-key-file>       prints the public key build.sh bakes in
@@ -63,6 +63,10 @@ ALIASES_OF = {"arrc": ("ar", "rc"), "asarrc": ("ar", "rc", "arrc")}
 FULL = "asarrc"                  # the current one
 ALIAS_FEATURES = ALIASES_OF[FULL]
 OBSERVER_ENV = "_observer_mqtt"
+# The release's own lists, which are no manifests: every image (index), and which combinations a
+# board has and what each leaves out (board_images.py list).
+COMBINATIONS_FILE = "firmware-combinations.json"
+LIST_FILES = ("firmware-index.json", COMBINATIONS_FILE)
 
 
 def key_from_file(path):
@@ -233,7 +237,7 @@ def index_rows(release_dir, base_url):
     `manifests` adds the aliases found beside it, every name a node may ask for it by."""
     aliases = {}
     for name in sorted(os.listdir(release_dir)):
-        if not name.endswith(".json") or name.endswith(".unsigned.json") or name == "firmware-index.json":
+        if not name.endswith(".json") or name.endswith(".unsigned.json") or name in LIST_FILES:
             continue
         doc = json.load(open(os.path.join(release_dir, name), encoding="utf-8"))
         if isinstance(doc, dict) and "aliasOf" in doc:
@@ -268,16 +272,19 @@ def lineage(repo):
     return name[len("MeshCore-lou-"):].lower() if name.startswith("MeshCore-lou-") else None
 
 
-def index(release_dir, tag, base_url, key_file, repo=None):
+def signed_doc(body, key_file):
     from Crypto.Signature import eddsa
+    return dict(body, sig=eddsa.new(key_from_file(key_file), "rfc8032").sign(canonical(body)).hex())
+
+
+def index(release_dir, tag, base_url, key_file, repo=None):
     rows = index_rows(release_dir, base_url)
     if not rows:
         sys.exit(f"no images in {release_dir}")
     body = {"format": 1, "release": tag, "images": rows}
     if repo:   # additive: readers of format 1 take the keys they know
         body.update(repo=repo, lineage=lineage(repo))
-    sig = eddsa.new(key_from_file(key_file), "rfc8032").sign(canonical(body)).hex()
-    write(os.path.join(release_dir, "firmware-index.json"), dict(body, sig=sig))
+    write(os.path.join(release_dir, "firmware-index.json"), signed_doc(body, key_file))
     print(f"firmware-index.json: {len(rows)} images, signed")
 
 
@@ -364,7 +371,7 @@ def pointer(release_dir, out, pub_hex, old_list=OLD_CHANNEL_LIST, online=False, 
     v = eddsa.new(eddsa.import_public_key(bytes.fromhex(pub_hex)), "rfc8032")
     problems, manifests, tags, images = [], {}, set(), {}
     for name in sorted(os.listdir(release_dir)):
-        if not name.endswith(".json") or name.endswith(".unsigned.json") or name == "firmware-index.json":
+        if not name.endswith(".json") or name.endswith(".unsigned.json") or name in LIST_FILES:
             continue
         try:
             with open(os.path.join(release_dir, name), encoding="utf-8") as f:

@@ -98,8 +98,9 @@ copy it back here to change it.
 `tools/` holds the fork's scripts, once: the release manifests and their signing
 (`manifest.py`, `release-candidate.sh`, `check-release-candidate.sh`), the pointer set for the
 old channel (`manifest.py pointer`, against `old-channel-manifests.txt`), the build plan
-(`build-matrix.sh`, `check-build-matrix.sh`, `ci-plan.sh`, `ci-pr-plan.sh`), the image checks
-(`verify_ota_channel.py`, `check-quiet-image.sh`), the upstream merge (`upstream-check.sh`), the
+(`build-matrix.sh`, `check-build-matrix.sh`, `ci-plan.sh`, `ci-pr-plan.sh`), the images of the boards
+the full image does not fit (`board-images.txt`, `board_images.py`), the image checks
+(`verify_ota_channel.py`, `check_app_slot.py`, `check-quiet-image.sh`), the upstream merge (`upstream-check.sh`), the
 stack checkers (`check_stack_frames.py`, `check_stack_chain.py`, `stack-allowlist.txt`), the
 vector generators (`mcc3-vectors.py`, `malive-vectors.py`) and the tests of them.
 
@@ -119,6 +120,7 @@ rest work on this checkout alone, and their tests run here:
 
 ```sh
 python3 tools/test_manifest.py            # needs pycryptodome
+python3 tools/test_board_images.py        # needs pycryptodome
 python3 tools/test_check_stack_frames.py
 python3 tools/test_check_stack_chain.py
 python3 tools/mcc3-vectors.py --check

@@ -14,8 +14,10 @@
 #       the cpu and light power switches change nothing.
 #   -c  combinations, the codes as/ar/rc run together in that order. Default (lou-22, operator
 #       2026-12-02): asarrc, the one full image a board gets (each feature is off until a setting
-#       switches it on); on fork/core the boards in SMALL, which it does not fit, get asar and
-#       asrc instead. rc without the Observer is mesh only.
+#       switches it on). A board that image does not fit gets every combination that does
+#       (operator 2026-12-23): tools/board-images.txt says which, and which parts each is built
+#       without. Such a board gets no other combination, with -c either. rc without the Observer
+#       is mesh only.
 #   -b  boards (env names). Default: every *_repeater_observer_mqtt env on fork/observer,
 #       scripts/boards-core.txt on fork/core. "all": every *_repeater_observer_mqtt env on
 #       fork/observer, every *_repeater env on fork/core -- the sweep for which boards fit.
@@ -71,19 +73,27 @@ if [ "$KIND" = companion ]; then
   [ -n "$COMBOS" ] || COMBOS="co"
   [ -n "$BOARDS" ] || BOARDS=$(sed -e 's/#.*//' -e 's/[[:space:]]*$//' scripts/boards-companion.txt | grep -v '^$')
 fi
-# The STM32WLE5 boards (229 376 B of flash): asarrc is 15-23 KB over even trimmed; asar and asrc
-# fit with every trim below (93.5-98.1 % of flash, sweep 2026-12-02).
-SMALL="${SMALL-RAK_3x72_repeater Tiny_Relay_repeater wio-e5_repeater wio-e5-mini_repeater}"
+# The images of the boards asarrc with everything in it does not fit: tools/board-images.txt.
+declare -A LEFT_OUT=() LISTED=()
+rows=$(python3 "$TOOLS/board_images.py" flags) || exit 2
+while read -r env combo left; do
+  [ -n "$env" ] || continue
+  LISTED[$env]="${LISTED[$env]:-} $combo"
+  LEFT_OUT[$env-$combo]="${left:+ $left}"
+done <<< "$rows"
 DEFAULT_COMBOS=0
 if [ -z "$COMBOS" ]; then
   DEFAULT_COMBOS=1
-  if [ "$BASE" = observer ]; then COMBOS="asarrc"; else COMBOS="asarrc asar asrc"; fi
+  if [ "$BASE" = observer ]; then COMBOS="asarrc"; else COMBOS="asarrc as ar rc asar asrc arrc"; fi
 fi
-# The default set: asarrc for a board, or asar and asrc for a board in SMALL, never both.
-skip_default() {
-  [ "$KIND" = repeater ] || return 1
-  [ $DEFAULT_COMBOS -eq 1 ] || return 1
-  case " $SMALL " in *" $1 "*) [ "$2" = asarrc ] ;; *) [ "$2" != asarrc ] ;; esac
+# Is this image one to build? A listed board has the combinations of its lines and no other, with
+# -c too; any other board has asarrc, or what -c names.
+planned() {
+  [ "$KIND" = repeater ] || return 0
+  if [ -n "${LISTED[$1]:-}" ]; then
+    case "${LISTED[$1]} " in *" $2 "*) return 0 ;; *) return 1 ;; esac
+  fi
+  [ $DEFAULT_COMBOS -eq 0 ] || [ "$2" = asarrc ]
 }
 if [ -z "$BOARDS" ]; then
   if [ "$BASE" = observer ]; then
@@ -140,37 +150,6 @@ flags_for() {
 # undefines MESH_DEBUG and the rest, and -UMQTT_DEBUG the Observer's own (ruling 21).
 QUIET_ENVS="${QUIET_ENVS:-Xiao_S3_WIO_repeater_observer_mqtt}"
 
-# Images that do not fit their board, as <env>-<combination>: never planned and never built.
-# wio-e5-mini (STM32WLE5, 229 376 B of flash): arrc is 5 584 B over since lou-20; ar and rc fit.
-# On MeshCore 1.19 (lou-22) its asrc is 3 632 B over even with every optional part left out
-# (measured 2026-12-11 at 057df6c3): the board gets asar only.
-NO_FIT="${NO_FIT-wio-e5-mini_repeater-arrc wio-e5-mini_repeater-asrc}"
-# Images the reporting ladder (lou-21) does not fit, built with NO_FORK_LADDER: they announce by
-# flood every 23 hours. The STM32WLE5 arrc images were 1.8 KB over with it; rc fits.
-NO_LADDER="${NO_LADDER-RAK_3x72_repeater-arrc Tiny_Relay_repeater-arrc wio-e5_repeater-arrc RAK_3x72_repeater-asar RAK_3x72_repeater-asrc Tiny_Relay_repeater-asar Tiny_Relay_repeater-asrc wio-e5_repeater-asar wio-e5_repeater-asrc wio-e5-mini_repeater-asar wio-e5-mini_repeater-asrc}"
-# Images upkeep (lou-21, docs/upkeep.md) does not fit even then, built with NO_FORK_UPKEEP as well:
-# 1 272 B were free in each, upkeep is about 3.3 KB.
-NO_UPKEEP="${NO_UPKEEP-RAK_3x72_repeater-arrc Tiny_Relay_repeater-arrc wio-e5_repeater-arrc RAK_3x72_repeater-asar RAK_3x72_repeater-asrc Tiny_Relay_repeater-asar Tiny_Relay_repeater-asrc wio-e5_repeater-asar wio-e5_repeater-asrc wio-e5-mini_repeater-asar wio-e5-mini_repeater-asrc}"
-# Images the owner's mesh clock (lou-21, L21-I5) does not fit, built with NO_FORK_MESH_CLOCK:
-# the Wio-E5 mini's rc was 704 B over with it.
-NO_MESH_CLOCK="${NO_MESH_CLOCK-wio-e5-mini_repeater-rc RAK_3x72_repeater-asar RAK_3x72_repeater-asrc Tiny_Relay_repeater-asar Tiny_Relay_repeater-asrc wio-e5_repeater-asar wio-e5_repeater-asrc wio-e5-mini_repeater-asar wio-e5-mini_repeater-asrc}"
-# ... and the retransmit rules (L21-I3), built with NO_FORK_RETX: 1 256 B over with them.
-NO_RETX="${NO_RETX-wio-e5-mini_repeater-rc RAK_3x72_repeater-asar RAK_3x72_repeater-asrc Tiny_Relay_repeater-asar Tiny_Relay_repeater-asrc wio-e5_repeater-asar wio-e5_repeater-asrc wio-e5-mini_repeater-asar wio-e5-mini_repeater-asrc}"
-# ... and the forwarding filter (L21-I4), built with NO_FORK_FILTER: 3 040 B over with it.
-NO_FILTER="${NO_FILTER-wio-e5-mini_repeater-rc RAK_3x72_repeater-asar RAK_3x72_repeater-asrc Tiny_Relay_repeater-asar Tiny_Relay_repeater-asrc wio-e5_repeater-asar wio-e5_repeater-asrc wio-e5-mini_repeater-asar wio-e5-mini_repeater-asrc}"
-# Images `at` (lou-23, L23-3) does not fit, built with NO_FORK_AT: the asrc images were 1 408 B
-# (RAK3x72, Tiny Relay) and 1 472 B (Wio-E5) over with it; without it 1 764 B are free.
-NO_AT="${NO_AT-RAK_3x72_repeater-asrc Tiny_Relay_repeater-asrc wio-e5_repeater-asrc}"
-# Images the triggers (`trigger test`, `trigger private`) do not fit, built with NO_FORK_TRIGGER:
-# the Wio-E5 mini's asar was 1 296 B over with them on lou-23 (staged writes, L23-1); 896 B free
-# without. It still answers every test.
-NO_TRIGGER="${NO_TRIGGER-wio-e5-mini_repeater-asar}"
-# Images `get config` (lou-24, L24-79) does not fit, built with NO_FORK_GET_CONFIG: it is 2.6-3.1 KB,
-# and lou-24 was over by 0.8 KB (Station G2), 2.4 KB (Station G3), 1.5 KB (the asrc images) and 2.3 KB
-# (the Wio-E5 mini's asar) with it. They answer `??: config`, as stock MeshCore, and the check then
-# reads one setting at a time.
-NO_GET_CONFIG="${NO_GET_CONFIG-Station_G2_repeater-asarrc Station_G2_logging_repeater-asarrc Station_G3_ESP32_repeater-asarrc Station_G3_ESP32_logging_repeater-asarrc RAK_3x72_repeater-asrc Tiny_Relay_repeater-asrc wio-e5_repeater-asrc wio-e5-mini_repeater-asar}"
-
 for combo in $COMBOS; do
   flags_for "$combo" >/dev/null || { echo "not a combination for $BASE: '$combo'" >&2; exit 2; }
 done
@@ -183,16 +162,19 @@ n=0
 total=0
 for combo in $COMBOS; do
   for env in $BOARDS; do
-    case " $NO_FIT " in *" $env-$combo "*) continue ;; esac
-    skip_default "$env" "$combo" || total=$((total + 1))
+    if planned "$env" "$combo"; then
+      total=$((total + 1))
+    elif [ $DEFAULT_COMBOS -eq 0 ]; then
+      echo "$env: no $combo image, it gets${LISTED[$env]} (tools/board-images.txt)" >&2
+    fi
   done
 done
+[ $total -gt 0 ] || { echo "nothing to build" >&2; exit 2; }
 for combo in $COMBOS; do
   flags=$(flags_for "$combo")
   for env in $BOARDS; do
     variant="$env-$combo"
-    case " $NO_FIT " in *" $variant "*) continue ;; esac
-    skip_default "$env" "$combo" && continue
+    planned "$env" "$combo" || continue
     n=$((n + 1))
     quiet=""
     case " $QUIET_ENVS " in *" $env "*) quiet=1 ;; esac
@@ -205,14 +187,7 @@ for combo in $COMBOS; do
       quiet=""
       extra=" -UMESH_DEBUG -UMESH_PACKET_LOGGING -UBLE_DEBUG_LOGGING -UWIFI_DEBUG_LOGGING -UETHERNET_DEBUG_LOGGING -UBRIDGE_DEBUG -UGPS_NMEA_DEBUG -DCORE_DEBUG_LEVEL=0"
     fi
-    case " $NO_LADDER " in *" $variant "*) extra="$extra -DNO_FORK_LADDER=1" ;; esac
-    case " $NO_UPKEEP " in *" $variant "*) extra="$extra -DNO_FORK_UPKEEP=1" ;; esac
-    case " $NO_MESH_CLOCK " in *" $variant "*) extra="$extra -DNO_FORK_MESH_CLOCK=1" ;; esac
-    case " $NO_RETX " in *" $variant "*) extra="$extra -DNO_FORK_RETX=1" ;; esac
-    case " $NO_FILTER " in *" $variant "*) extra="$extra -DNO_FORK_FILTER=1" ;; esac
-    case " $NO_AT " in *" $variant "*) extra="$extra -DNO_FORK_AT=1" ;; esac
-    case " $NO_TRIGGER " in *" $variant "*) extra="$extra -DNO_FORK_TRIGGER=1" ;; esac
-    case " $NO_GET_CONFIG " in *" $variant "*) extra="$extra -DNO_FORK_GET_CONFIG=1" ;; esac
+    [ "$KIND" = companion ] || extra="$extra${LEFT_OUT[$variant]:-}"
     if [ $DRY -eq 1 ]; then
       if [ "$KIND" = companion ]; then
         echo "$env $combo flags='$flags$extra' version=$BASE_VERSION-$REV variant=$variant"
