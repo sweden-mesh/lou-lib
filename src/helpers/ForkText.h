@@ -62,6 +62,40 @@ static inline bool forkOpensBoardToRange(const char* command, bool network_up, b
   return command[15] != 0 || !network_up;
 }
 
+// The version a boot screen shows on a fork build: "v1.19.0 lou-24rc94" out of
+// "esp32s3-v1.19.0-lou-24rc94-1a2b3c4d", or with 'narrow' the fork's part alone, "lou-24rc94", for
+// a screen 72 px wide (12 characters). The stock screens cut the text at its first dash, which
+// leaves the chip or the MeshCore version (L24-89). False, and 'out' as it was, for a text that
+// names no lou version or does not fit whole: a cut version would be a wrong one.
+static inline bool forkBootVersion(const char* version, bool narrow, char* out, size_t cap) {
+  if (version == NULL || out == NULL) return false;
+  const char *core = NULL, *lou = NULL;
+  size_t core_len = 0, lou_len = 0;
+  for (const char* part = version; part != NULL; ) {
+    const size_t len = strcspn(part, "-");
+    if (len > 1 && part[0] == 'v' && isdigit((unsigned char)part[1])) {
+      core = part;
+      core_len = len;
+    }
+    if (len == 3 && strncmp(part, "lou-", 4) == 0 && isdigit((unsigned char)part[4])) {
+      lou = part;
+      lou_len = 4 + strcspn(part + 4, "-");
+      break;
+    }
+    part = part[len] ? part + len + 1 : NULL;
+  }
+  if (lou == NULL) return false;
+  const size_t lead = (narrow || core == NULL) ? 0 : core_len + 1;
+  if (lead + lou_len + 1 > cap) return false;
+  if (lead) {
+    memcpy(out, core, core_len);
+    out[core_len] = ' ';
+  }
+  memcpy(out + lead, lou, lou_len);
+  out[lead + lou_len] = 0;
+  return true;
+}
+
 // The serial console's line editor, one received byte at a time. A terminal sends what its
 // keys make: 0x08 or 0x7F for the key that erases, ESC [ ... for the arrow keys. Stored as
 // they came, those bytes stayed in the command out of sight -- the terminal had already

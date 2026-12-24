@@ -197,6 +197,49 @@ TEST(OpensBoardToRange, NothingElse) {
   EXPECT_FALSE(forkOpensBoardToRange(NULL, false, false));
 }
 
+// The boot screen (L24-89). 'out' starts as the stock screen's text, which must stay when the
+// build is no lou build.
+static std::string bootText(const char* version, bool narrow, size_t cap = 32) {
+  char out[64] = "stock";
+  const bool ok = forkBootVersion(version, narrow, out, cap);
+  EXPECT_EQ(ok, strcmp(out, "stock") != 0) << (version ? version : "NULL");
+  return out;
+}
+
+TEST(BootVersion, ALouBuildNamesBothVersions) {
+  EXPECT_EQ("v1.19.0 lou-24", bootText("esp32s3-v1.19.0-lou-24-arrc-observer-1a2b3c4d", false));
+  EXPECT_EQ("v1.19.0 lou-24rc94", bootText("esp32s3-v1.19.0-lou-24rc94-1a2b3c4d", false));
+  EXPECT_EQ("v1.19.0 lou-24rc94", bootText("v1.19.0-lou-24rc94", false));   // a companion: no chip first
+  EXPECT_EQ("lou-25", bootText("c6-lou-25-1a2b3c4d", false));               // a chip is not a version,
+  EXPECT_EQ("lou-25", bootText("vision-lou-25", false));                    // nor is a word on v
+  EXPECT_EQ("lou-25", bootText("lou-25-1a2b3c4d", false));                  // no MeshCore version to show
+}
+
+TEST(BootVersion, ANarrowScreenGetsTheLouPartAlone) {
+  EXPECT_EQ("lou-24", bootText("nrf52-v1.19.0-lou-24-1a2b3c4d", true));
+  EXPECT_EQ("lou-24rc94", bootText("v1.19.0-lou-24rc94-1a2b3c4d", true));
+  EXPECT_LE(bootText("v1.19.0-lou-24rc94-1a2b3c4d", true).size(), 12u);     // 72 px at 6 px a character
+}
+
+TEST(BootVersion, AStockBuildKeepsItsOwnText) {
+  for (const char* v : {"v1.19.0", "v1.19.0-1a2b3c4d", "v1.19.0-observer-1a2b3c4d", "", "-", "lou", "lou-", "v1.19.0-lou",
+                        "v1.19.0-lou-", "v1.19.0-lou-x", "v1.19.0-clou-24", "v1.19.0-lou24"}) {
+    EXPECT_EQ("stock", bootText(v, false)) << v;
+    EXPECT_EQ("stock", bootText(v, true)) << v;
+  }
+  EXPECT_EQ("stock", bootText(NULL, false));
+  EXPECT_FALSE(forkBootVersion("v1.19.0-lou-24", false, NULL, 32));
+}
+
+TEST(BootVersion, WholeOrNotAtAll) {
+  const char* v = "esp32s3-v1.19.0-lou-24rc94-1a2b3c4d";                    // 18 characters and the end
+  EXPECT_EQ("v1.19.0 lou-24rc94", bootText(v, false, 19));
+  EXPECT_EQ("stock", bootText(v, false, 18));
+  EXPECT_EQ("lou-24rc94", bootText(v, true, 11));
+  EXPECT_EQ("stock", bootText(v, true, 10));
+  EXPECT_EQ("stock", bootText(v, true, 0));
+}
+
 int main(int argc, char** argv) {
   ::testing::InitGoogleTest(&argc, argv);
   return RUN_ALL_TESTS();
