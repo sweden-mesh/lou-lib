@@ -33,7 +33,7 @@ The command plane refuses `get config` on both roads (below).
 Short answer (all of it fits in one page, at most 152 bytes): the line itself.
 
 ```
-c1,Xiao S3 WIO,SE-JKP-LOUTEST,57.81432,14.2797,* eu se! se-jkp@ europe,869618,62.5,8,8,22,1,16,47,0,10,121001,JKG,analyzer-us analyzer-eu,0:
+c1,Xiao S3 WIO,SE-JKP-LOUTEST,57.70432,14.1797,* eu se! se-jkp@ europe,869618,62.5,8,8,22,1,16,47,0,10,121001,JKG,analyzer-us analyzer-eu,0:
 ```
 
 Long answer (more than 152 bytes): pages. Each page is `c1`, the page number, the page count, the CRC-8

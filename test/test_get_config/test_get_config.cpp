@@ -29,8 +29,8 @@ static LouConfig loutest() {
   louConfigInit(c);
   c.board = "Xiao S3 WIO";
   c.name = "SE-JKP-LOUTEST";
-  c.lat = 57.81432;
-  c.lon = 14.2797;
+  c.lat = 57.70432;
+  c.lon = 14.1797;
   c.regions = kLoutestRegions;
   c.n_regions = 6;
   c.freq_mhz = 869.618f;
@@ -56,7 +56,7 @@ static LouConfig loutest() {
 }
 
 static const char* const kLoutestLine =
-    "c1,Xiao S3 WIO,SE-JKP-LOUTEST,57.81432,14.2797,* eu se! se-jkp@ europe,869618,62.5,8,8,22,1,16,47,0,10,"
+    "c1,Xiao S3 WIO,SE-JKP-LOUTEST,57.70432,14.1797,* eu se! se-jkp@ europe,869618,62.5,8,8,22,1,16,47,0,10,"
     "121001,JKG,analyzer-us analyzer-eu,0:";
 
 // LOUTEST as a build without the Observer's MQTT: no IATA, no slots, no relay.
@@ -244,7 +244,7 @@ TEST(GetConfigFormat, LoutestIsTheNotesLine) {
 TEST(GetConfigFormat, FieldsAreInTheirFixedOrder) {
   Parsed p = parse(line(loutest()));
   ASSERT_TRUE(p.ok);
-  const char* want[18] = {"Xiao S3 WIO", "SE-JKP-LOUTEST", "57.81432", "14.2797", "* eu se! se-jkp@ europe",
+  const char* want[18] = {"Xiao S3 WIO", "SE-JKP-LOUTEST", "57.70432", "14.1797", "* eu se! se-jkp@ europe",
                           "869618", "62.5", "8", "8", "22", "1", "16", "47", "0", "10", "121001", "JKG",
                           "analyzer-us analyzer-eu"};
   for (int k = 0; k < 18; k++) EXPECT_EQ(want[k], p.f[k]) << "field " << k;
@@ -256,7 +256,7 @@ TEST(GetConfigFormat, WhatTheBuildLacksIsEmpty) {
   LouConfig c;
   louConfigInit(c);
   EXPECT_EQ("c1,,,,,,,,,,,,,,,,------,,,", line(c));
-  EXPECT_EQ("c1,Xiao S3 WIO,SE-JKP-LOUTEST,57.81432,14.2797,* eu se! se-jkp@ europe,869618,62.5,8,8,22,1,16,47,0,10,"
+  EXPECT_EQ("c1,Xiao S3 WIO,SE-JKP-LOUTEST,57.70432,14.1797,* eu se! se-jkp@ europe,869618,62.5,8,8,22,1,16,47,0,10,"
             "12100-,,,0:", line(withoutObserver()));
 }
 
@@ -264,11 +264,11 @@ TEST(GetConfigFormat, PositionHasFiveDecimalsAndNoTrailingZeros) {
   LouConfig c;
   louConfigInit(c);
   c.lat = 0;
-  c.lon = 14.2797;
-  EXPECT_NE(std::string::npos, line(c).find(",0,14.2797,"));
-  c.lat = 57.814324;     // rounded, not cut
+  c.lon = 14.1797;
+  EXPECT_NE(std::string::npos, line(c).find(",0,14.1797,"));
+  c.lat = 57.704324;     // rounded, not cut
   c.lon = -12.345675;
-  EXPECT_NE(std::string::npos, line(c).find(",57.81432,-12.34568,"));
+  EXPECT_NE(std::string::npos, line(c).find(",57.70432,-12.34568,"));
   c.lat = -0.000004;     // never "-0"
   c.lon = 18.5;
   EXPECT_NE(std::string::npos, line(c).find(",0,18.5,"));
