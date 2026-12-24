@@ -103,6 +103,10 @@ the tag rides the adverts the node sends anyway. Images without the command plan
 key and neither offer nor take; nor do the images built without it, for want of flash
 (`mesh-clock` in [fork.md](fork.md)).
 
+The tag goes only on an advert whose timestamp is the clock's own time. Before this rule a node that
+had lost power tagged the stamp it makes up from the saved one, up to an hour ahead, and its owner's
+other nodes took it.
+
 From lou-24 a clock that runs ahead also comes back from the mesh. An Observer image whose time
 server has answered makes the tag of each advert whose timestamp is odd under `mcc3/clock-ntp|`
 instead. A node more than ten minutes ahead of such an advert takes its time, at most once an
