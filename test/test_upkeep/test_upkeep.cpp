@@ -220,6 +220,19 @@ TEST(UpkeepAdvertStamp, AfterAPowerCutTheAdvertStaysAboveWhatWasSent) {
   EXPECT_EQ(REAL + 7200, upkeepAdvertStamp(REAL + 7200, saved, first + 1));
 }
 
+// As the node runs it: each stamp sent may be saved, and the next one starts from there.
+TEST(UpkeepAdvertStamp, WithoutAClockOnlyTheFirstAdvertSinceBootJumpsTheHour) {
+  uint32_t saved = REAL, last = 0;
+  for (int i = 0; i < 50; i++) {
+    last = upkeepAdvertStamp(NRF_START + 20 + i * 60, saved, last);
+    if (upkeepAdvertStampSave(last, saved)) saved = last;
+  }
+  EXPECT_EQ(REAL + UPKEEP_STAMP_SAVE_SECS + 1 + 49, last);
+  const uint32_t before = last;
+  last = upkeepAdvertStamp(NRF_START + 20, saved, 0);   // a restart, still no clock
+  EXPECT_GT(last, before) << "above every stamp sent before it";
+}
+
 TEST(UpkeepAdvertStamp, NeverAtOrBelowThePreviousOneSinceBoot) {
   EXPECT_EQ(REAL + 1, upkeepAdvertStamp(REAL, 0, REAL));
   EXPECT_EQ(REAL + 501, upkeepAdvertStamp(REAL - 3600, 0, REAL + 500));   // a clock stepped back
