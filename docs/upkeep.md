@@ -83,7 +83,7 @@ A companion that knows a node drops its advert as a replay unless the advert's t
 the last one it stored. After a power cut the node's clock starts over (an nRF52 or STM32 at
 15 May 2024, an ESP32 at 1 March 2026), so until someone set the clock every companion that knew
 the node stopped updating it. Now the node keeps the newest timestamp it has sent on flash,
-written at most once an hour, and while its clock was never set it sends one an hour past that;
+written at most once an hour, and while its clock was never set its first since boot is an hour past that;
 and it never sends a timestamp at or below the one before it since boot. A node whose clock is set
 sends its clock. No setting: it only ever changes what an advert would otherwise carry.
 
