@@ -37,15 +37,15 @@ TEST(SlotAuth, TheLabelIsShortAndSaysWhichOne) {
 
 // ---- one client id per slot (firmware TODO 13) ----------------------------
 
-static const char* KEY = "A0586238E1C2D3F4A0586238E1C2D3F4A0586238E1C2D3F4A0586238E1C2D3F4";
+static const char* KEY = "1677CFFCD988D7C654313A3BBE3E00FC36480DE2BD5CE366B517DA60FB69E070";
 static const char* TAG = "9F04C21B";
 
 TEST(SlotClientId, IsTheNodeIdTheSlotNumberAndThePrivateTag) {
   char id[MQTT_SLOT_CLIENT_ID_SIZE];
   ASSERT_TRUE(mqttSlotClientId(KEY, TAG, 0, id, sizeof(id)));
-  EXPECT_STREQ("A0586238-1-9F04C21B", id);
+  EXPECT_STREQ("1677CFFC-1-9F04C21B", id);
   ASSERT_TRUE(mqttSlotClientId(KEY, TAG, 5, id, sizeof(id)));
-  EXPECT_STREQ("A0586238-6-9F04C21B", id);
+  EXPECT_STREQ("1677CFFC-6-9F04C21B", id);
   EXPECT_LE(strlen(id), 23u);                  // every MQTT 3.1.1 broker accepts 23
 }
 

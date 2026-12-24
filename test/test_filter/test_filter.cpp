@@ -29,7 +29,7 @@ static FilterFacts facts(uint8_t type, bool flood, uint8_t hops) {
 TEST(FilterParse, EveryConditionAndBackAgain) {
   EXPECT_EQ("type=advert hops>3", text(rule("type=advert hops>3")));
   EXPECT_EQ("type=grp route=flood unscoped", text(rule("  unscoped route=flood type=grp ")));
-  EXPECT_EQ("from=4AC6", text(rule("from=4ac6")));
+  EXPECT_EQ("from=A1B2", text(rule("from=a1b2")));
   EXPECT_EQ("route=direct reserve=300", text(rule("reserve=300 route=direct")));
   EXPECT_EQ("type=raw", text(rule("type=15")));
   EXPECT_EQ("type=13", text(rule("type=13")));
@@ -71,8 +71,8 @@ TEST(FilterMatch, UnscopedIsAFloodWithoutATransportCode) {
 }
 
 TEST(FilterMatch, FromIsAPrefixOfTheOrigin) {
-  FilterRule r = rule("from=4AC6");
-  const uint8_t key[] = { 0x4A, 0xC6, 0x1A, 0x7F }, other[] = { 0x4A, 0xC7 }, short_hash[] = { 0x4A };
+  FilterRule r = rule("from=A1B2");
+  const uint8_t key[] = { 0xA1, 0xB2, 0x1A, 0x7F }, other[] = { 0xA1, 0xB3 }, short_hash[] = { 0xA1 };
   FilterFacts f = facts(4, true, 1);
   EXPECT_FALSE(filterRuleMatches(&r, &f));            // no origin known
   f.origin = key; f.origin_len = 4;

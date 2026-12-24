@@ -2508,7 +2508,7 @@ TEST(LegacyHint, TheLongestChannelNameFitsAfterAShortReplyOnly) {
   EXPECT_TRUE(ring.add(text, channel, 9, 1000));
   EXPECT_LT(strlen(text), HINT_TEXT);
   // ...and is left off a three-hop one, which keeps its measurements instead
-  const char* far = "SE-JKG-Rep: [LouHome] #a1b2c3d4 SNR -12.5 RSSI -118 3h E63009,DE5A14,4AC61A";
+  const char* far = "SE-JKG-Rep: [LouHome] #a1b2c3d4 SNR -12.5 RSSI -118 3h C4817E,2B96D0,A1B25C";
   copyText(text, sizeof(text), far);
   EXPECT_FALSE(ring.add(text, channel, 10, 1000));
   EXPECT_STREQ(far, text);

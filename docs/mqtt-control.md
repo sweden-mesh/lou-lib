@@ -228,7 +228,7 @@ mccontrol preset`, once, and the slot connects on the preset in the same start. 
 custom slot on any other broker, and settings that could not be read at start are left alone.
 
 **Each slot connects with its own client id**, the node's 8-hex id, the slot number and a tag
-derived from the node's private key (`A0586238-3-9F04C21B`), so one node may keep an Observer
+derived from the node's private key (`1677CFFC-3-9F04C21B`), so one node may keep an Observer
 slot and the command slot on the same broker. The tag keeps the id private: a broker closes
 the older session when a new one takes its id, and on a broker with public credentials an id
 computable from the node's key would let anyone knock its slot off.

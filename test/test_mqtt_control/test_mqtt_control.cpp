@@ -47,7 +47,7 @@ struct Cmd {
 // ---- malformed and hostile envelopes ---------------------------------------
 
 TEST(CommandChars, AdmitsWellFormedUtf8SoANameCanHoldSwedishLetters) {
-  const char* name = "set name SE-JKP-V\xC3\xA4ster-6F8C";   // "Väster"
+  const char* name = "set name SE-JKP-V\xC3\xA4ster-1F2A";   // "Väster"
   EXPECT_TRUE(mqttCtrlCommandCharsOk(name, strlen(name)));
   const char* aao = "set name \xC3\xA5\xC3\xA4\xC3\xB6\xC3\x85\xC3\x84\xC3\x96";   // åäöÅÄÖ
   EXPECT_TRUE(mqttCtrlCommandCharsOk(aao, strlen(aao)));
@@ -2572,7 +2572,7 @@ TEST(Requesters, ASenderAnsweredIsListenedToForFiveMinutesAndKeepsThePathItBring
   EXPECT_EQ(nullptr, r.pathTo(a));                    // answered, but it has brought no path yet
 
   // Two hops of three-byte hashes: path length 0x82.
-  const uint8_t path[6] = { 0x4A, 0xC6, 0x1A, 0x70, 0x16, 0x53 };
+  const uint8_t path[6] = { 0xA1, 0xB2, 0x5C, 0x2B, 0x96, 0xD0 };
   ASSERT_TRUE(r.learn(i, path, 0x82));
   const MqttCtrlRequester* way = r.pathTo(a);
   ASSERT_NE(nullptr, way);

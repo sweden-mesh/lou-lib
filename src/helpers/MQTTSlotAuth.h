@@ -63,7 +63,7 @@ static inline const char* mqttSubStateName(uint8_t state) {
 }
 
 // The client id a slot connects with: the node's 8-hex id, the slot number and a tag
-// only the node can compute, `A0586238-3-9F04C21B`. Left to esp-mqtt every client on a
+// only the node can compute, `1677CFFC-3-9F04C21B`. Left to esp-mqtt every client on a
 // board is `ESP32_<3 MAC bytes>`, so two slots of one node on one broker -- an Observer
 // slot and the command plane's -- shared it, and the broker refused the second login for
 // as long as the first held the id. The tag is what keeps the id from being public: a
