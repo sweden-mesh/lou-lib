@@ -121,6 +121,21 @@ get clock.mesh             > on, 2 times, 1 back, last from 1A2B3C4D
 set clock.mesh on|off      both offering and taking
 ```
 
+## The time from the GPS at a start without it (lou-25)
+
+A node with a GPS that is switched off, a repeater's default, had no use of it for its clock. From
+lou-25 a node whose clock is still from before 2026-11-01 half a minute after a start switches its
+GPS on for the clock alone, and off again as soon as the clock is set, by the GPS or by anyone else,
+or after 10 minutes. It does so once per start. A node that has the time by then, from a time server
+or from a node of the same owner, never does.
+
+**The position is not saved or sent.** During the run the GPS reads as off (`gps` answers
+`> off (getting the time), ...`), the provider keeps no fix, `gps fix` has none, and adverts and
+telemetry carry none. `gps on` during the run makes it an ordinary GPS, `gps off` ends it. The
+node does not sleep meanwhile (`powersaving`): asleep, an ESP32 loses what the GPS says. A GPS that is
+on already sets the clock itself, as before. The rule is `GpsClockLogic.h`, the mode
+`LocationProvider::startForTime`; tests `test_gps_clock` and, in each base, `test_gps_time_only`.
+
 ## A clock that cannot be the present (lou-22)
 
 A clock that runs ahead is worse than one that was never set. MeshCore moves a clock forward
