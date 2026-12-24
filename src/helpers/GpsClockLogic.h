@@ -26,7 +26,8 @@ struct GpsClockRun {
 };
 
 // From the loop, all the time. START: start the GPS for the time; gpsClockNotStarted() when it
-// did not start (no GPS, or it is on already and sets the clock itself). STOP: switch it off.
+// did not start (no GPS, or it is on already and sets the clock itself), and when its owner
+// switched it on or off meanwhile, so that the node may sleep. STOP: switch it off.
 static inline GpsClockStep gpsClockStep(GpsClockRun* run, uint32_t now_ms, uint32_t clock) {
   if (!run->looked) {
     if (now_ms < GPS_CLOCK_WAIT_MS) return GPS_CLOCK_NONE;
@@ -43,3 +44,10 @@ static inline GpsClockStep gpsClockStep(GpsClockRun* run, uint32_t now_ms, uint3
 }
 
 static inline void gpsClockNotStarted(GpsClockRun* run) { run->running = false; }
+
+// Whether a time from the GPS may set the clock in this mode. A receiver can be 1024 weeks off, or
+// say an old date until its almanac is in: such a time would end the run, and one ahead of the real
+// time could not be set back over the air. `build`: this image's build day, as for the mesh clock.
+static inline bool gpsClockUsable(uint32_t time, uint32_t build) {
+  return time >= MESH_CLOCK_FLOOR && rtcTimePlausible(time, build);
+}

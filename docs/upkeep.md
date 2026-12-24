@@ -128,6 +128,8 @@ lou-25 a node whose clock is still from before 2026-11-01 half a minute after a 
 GPS on for the clock alone, and off again as soon as the clock is set, by the GPS or by anyone else,
 or after 10 minutes. It does so once per start. A node that has the time by then, from a time server
 or from a node of the same owner, never does.
+A date from the GPS that is before 2026-11-01, or more than ten years after the image was built, does
+not count: some receivers are 1024 weeks off, or say an old date at first.
 
 **The position is not saved or sent.** During the run the GPS reads as off (`gps` answers
 `> off (getting the time), ...`), the provider keeps no fix, `gps fix` has none, and adverts and

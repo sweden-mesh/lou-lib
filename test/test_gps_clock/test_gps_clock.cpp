@@ -58,6 +58,17 @@ TEST(GpsClock, TheTenMinutesHoldWhenMillisWraps) {
   EXPECT_EQ(GPS_CLOCK_STOP, gpsClockStep(&run, GPS_CLOCK_LIMIT_MS, LOST));
 }
 
+TEST(GpsClock, OnlyATimeThatCanBeThePresentIsUsable) {
+  const uint32_t build = 1798070400UL;   // 24 December 2026
+  const uint32_t last = build + RTC_PLAUSIBLE_AFTER_BUILD_SECS;
+  EXPECT_FALSE(gpsClockUsable(0, build));
+  EXPECT_FALSE(gpsClockUsable(MESH_CLOCK_FLOOR - 1, build));
+  EXPECT_TRUE(gpsClockUsable(MESH_CLOCK_FLOOR, build));
+  EXPECT_TRUE(gpsClockUsable(last, build));
+  EXPECT_FALSE(gpsClockUsable(last + 1, build)) << "1024 weeks ahead is further still";
+  EXPECT_TRUE(gpsClockUsable(last + 1, 0)) << "no build day known: up to 2050";
+}
+
 TEST(GpsClock, AGpsThatDidNotStartIsLeftAlone) {
   GpsClockRun run = started(GPS_CLOCK_WAIT_MS);
   gpsClockNotStarted(&run);
