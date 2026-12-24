@@ -56,9 +56,12 @@ static inline size_t meshClockTagInput(const uint8_t command_key[32], const uint
   return at;
 }
 
-// Whether a node puts the tag in its adverts: only a clock that is set.
-static inline bool meshClockOffers(uint32_t clock) {
-  return clock >= MESH_CLOCK_FLOOR;
+// Whether an advert with `stamp` gets the tag: only from a clock that is set, and only when the
+// stamp is that clock's time. After a power cut a node sends a stamp up to an hour past the last one
+// it saved (UpkeepLogic.h), and holds it until its clock has passed it: that is not the time, and the
+// owner's other nodes took it (2026-12-20, two nodes 57 minutes ahead).
+static inline bool meshClockOffers(uint32_t clock, uint32_t stamp) {
+  return clock >= MESH_CLOCK_FLOOR && stamp >= clock && stamp - clock <= MESH_CLOCK_STEP_SECS;
 }
 
 // Whether an advert with `stamp` gets the time-server tag: the time is from a server now, the

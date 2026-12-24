@@ -1,6 +1,7 @@
 // The owner's mesh clock (src/helpers/MeshClockLogic.h): the tag in an advert's Feat1, and
 // which advert time a node takes.
 #include <gtest/gtest.h>
+#include "helpers/UpkeepLogic.h"
 #include <string.h>
 
 #include <MeshCore.h>
@@ -123,9 +124,17 @@ TEST(MeshClockNtpAdvert, AServerTimeNotHeldAndOdd) {
 }
 
 TEST(MeshClockOffers, OnlyASetClock) {
-  EXPECT_TRUE(meshClockOffers(REAL));
-  EXPECT_FALSE(meshClockOffers(NRF_START));
-  EXPECT_FALSE(meshClockOffers(MESH_CLOCK_FLOOR - 1));
+  EXPECT_TRUE(meshClockOffers(REAL, REAL));
+  EXPECT_FALSE(meshClockOffers(NRF_START, NRF_START));
+  EXPECT_FALSE(meshClockOffers(MESH_CLOCK_FLOOR - 1, MESH_CLOCK_FLOOR - 1));
+}
+
+TEST(MeshClockOffers, NotAStampThatIsNotTheTime) {
+  EXPECT_FALSE(meshClockOffers(NRF_START, REAL + UPKEEP_STAMP_SAVE_SECS + 1)) << "after a power cut, past the saved stamp";
+  EXPECT_FALSE(meshClockOffers(REAL, REAL + UPKEEP_STAMP_SAVE_SECS)) << "the clock set since, the stamp still held";
+  EXPECT_TRUE(meshClockOffers(REAL, REAL + 1)) << "two adverts in a second";
+  EXPECT_TRUE(meshClockOffers(REAL, REAL + MESH_CLOCK_STEP_SECS)) << "too little for any node to take";
+  EXPECT_FALSE(meshClockOffers(REAL, REAL + MESH_CLOCK_STEP_SECS + 1));
 }
 
 // The layout AdvertDataBuilder writes and every parser reads: flags (type | 0x10 position |
