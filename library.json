@@ -1,6 +1,6 @@
 {
   "name": "lou",
-  "version": "0.24.0-rc11",
+  "version": "0.24.0-rc12",
   "description": "The lou fork's shared helpers, built inside the firmware that includes them.",
   "build": {
     "flags": ["-I $PROJECT_SRC_DIR"]
