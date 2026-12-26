@@ -224,11 +224,11 @@ from lou-24, beside `firmware-index.json`:
 ```json
 {
  "format": 1,
- "release": "v1.19.0-lou-24",
+ "release": "v1.19.0-lou-25",
  "parts": {"at": "at, a remote command held until a set time", "…": "…"},
  "images": [
   {"board": "RAK_4631_repeater", "features": "asarrc", "leftOut": []},
-  {"board": "wio-e5_repeater", "features": "asrc", "leftOut": ["ladder", "upkeep", "…"]}
+  {"board": "wio-e5_repeater", "features": "asrc", "leftOut": ["get-config", "filter", "at", "ladder"]}
  ],
  "repo": "sweden-mesh/MeshCore-lou-core",
  "lineage": "core",
@@ -237,7 +237,8 @@ from lou-24, beside `firmware-index.json`:
 ```
 
 - `images`: one row per board and combination in the release, by board and then in the order `as`,
-  `ar`, `rc`, `asar`, `asrc`, `arrc`, `asarrc`. A combination with no row does not fit that board.
+  `ar`, `rc`, `asar`, `asrc`, `arrc`, `asarrc`. A combination with no row does not fit that board,
+  or fits only without the battery cut-off.
   `board` and `features` are those of `firmware-index.json`, which has the files. Companion images are
   not in it.
 - `leftOut`: the parts this image is built without, as keys of `parts`; empty when it has everything
