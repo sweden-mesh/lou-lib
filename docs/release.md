@@ -98,7 +98,13 @@ a new candidate and needs a new go.
 3. Make sure lou-lib's CI builds the bases' current heads. The base commits are pinned in
    `.github/workflows/ci.yml` of lou-lib. If a base's `main` has moved by code, move the pin there
    first (lou-lib README, "Moving a base's pin").
-4. Make sure the release notes exist, one file for each lineage, outside every repository:
+4. Measure the boards of `tools/board-images.txt` again on the code to be released, before lou-lib is
+   tagged: try each left-out part back in each image (`BOARD_IMAGES=<your own table>` for the trial
+   builds), first `upkeep`, last `get-config`, and keep what leaves 200 bytes free. The table says
+   what fitted when it was measured. In lou-25 three boards had room again for the battery cut-off,
+   and nothing but this step would have said so. In the workspace:
+   `planning/firmware/bench-tools/image-parts-sweep.py`, about 6 minutes a board.
+5. Make sure the release notes exist, one file for each lineage, outside every repository:
    `/code/Mesh-Health/planning/firmware/release-notes-lou-24.md` (core and Observer) and, for step 9, the gdpr notes.
 
 ## 2. Tag lou-lib and move the pins
