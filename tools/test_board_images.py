@@ -48,18 +48,19 @@ class Table(unittest.TestCase):
     def test_the_boards_that_are_split(self):
         self.assertEqual(sorted(SPLIT), sorted(C3 + STM32))
         for b in SPLIT:
-            for combo in ("as", "ar", "asar"):   # rc fits the Wio-E5 mini only without upkeep
+            for combo in ("as", "ar", "rc", "asar"):
                 self.assertIn(combo, TABLE[b])
 
     def test_the_stm32_boards_keep_what_they_had(self):
-        # what fitted with 200 bytes to spare when each part was tried (L25-6, L25-8): a line may lose a part again only
+        # what fitted with 200 bytes to spare when each part was tried (L25-6, L25-8, L25-9): a line may lose a part again only
         # because the image grew, and then this changes with it
         for b in STM32:
             if b == "wio-e5-mini_repeater":
-                most = {"as": set(), "ar": {"get-config", "retx"}, "asar": {"get-config", "retx", "filter"}}
+                most = {"as": set(), "ar": {"get-config"}, "rc": {"get-config", "retx", "filter", "at", "ladder"},
+                        "asar": {"get-config", "filter"}}
             else:
-                most = {"as": set(), "ar": set(), "rc": {"get-config", "filter", "at"}, "asar": set(),
-                        "asrc": {"get-config", "filter", "at", "ladder"}}
+                most = {"as": set(), "ar": set(), "rc": {"get-config", "filter"}, "asar": set(),
+                        "asrc": {"get-config", "filter", "ladder"}}
             self.assertEqual({c: set(p) for c, p in TABLE[b].items()}, most, b)
 
     def test_every_split_image_has_upkeep(self):

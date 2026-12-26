@@ -21,7 +21,7 @@ What each release builds:
 | core MeshCore | the 4 STM32WLE5 boards: RAK3x72, Tiny Relay, Wio-E5, Wio-E5 mini | `ar`, `rc`, `arrc` (not the Wio-E5 mini) | the same | `asar` and `asrc` (the Wio-E5 mini `asar` only); from lou-24 as below |
 
 From lou-24 a board that `asarrc` does not fit gets every combination that does, but for the Tenstar
-C3 sx1262's `arrc` (operator, both 2026-12-23) and from lou-25 the Wio-E5 mini's `rc`, which only fit
+C3 sx1262's `arrc` (operator 2026-12-23) and the Wio-E5 mini's `asrc`, which only fit
 without the battery cut-off and the radio watchdog. An image that does not fit whole is built without as few parts as possible, first
 those an owner misses least. `tools/board-images.txt` is the list, one line per image, and the only
 place it is kept:
@@ -31,13 +31,14 @@ place it is kept:
 | Xiao C3 | `as`, `ar`, `rc`, `asar`, `asrc` | `rc`: get-config, filter, ladder; `asar`: get-config, retx; `asrc`: get-config, retx, filter, at, ladder |
 | Tenstar C3 sx1262 | `as`, `ar`, `rc`, `asar`, `asrc` | `asrc`: get-config, retx |
 | Tenstar C3 sx1268 | those and `arrc` | `asrc`: get-config; `arrc`: everything but upkeep |
-| RAK3x72, Tiny Relay, Wio-E5 | `as`, `ar`, `rc`, `asar`, `asrc` | `rc`: get-config, filter, at; `asrc`: those and the ladder |
-| Wio-E5 mini | `as`, `ar`, `asar` | `ar`: get-config, retx; `asar`: get-config, retx, filter |
+| RAK3x72, Tiny Relay, Wio-E5 | `as`, `ar`, `rc`, `asar`, `asrc` | `rc`: get-config, filter; `asrc`: those and the ladder |
+| Wio-E5 mini | `as`, `ar`, `rc`, `asar` | `ar`: get-config; `rc`: get-config, retx, filter, at, ladder; `asar`: get-config, filter |
 
 That is lou-25. In lou-24 the STM32WLE5 boards lacked more. The first three: `get-config` in `ar`; `mesh-clock`,
-`retx` and the ladder in `rc`; `upkeep`, `retx` and `filter` in `asar` and `asrc`, and `mesh-clock` in `asrc`. The Wio-E5
-mini: `trigger` in `ar` and `asar`, `filter` in `ar`, and `upkeep` in `asar`. The room comes from leaving out the `gps` commands and
-from one SHA-512 in place of two (`ED25519_SHARED_SHA512` in the core base).
+`at`, `retx` and the ladder in `rc`; `upkeep`, `retx` and `filter` in `asar` and `asrc`, and `at` and `mesh-clock` in `asrc`. The Wio-E5
+mini: no `rc`; `trigger` in `ar` and `asar`, `filter` in `ar`, and `upkeep` in `asar`. The room comes from leaving out the `gps` commands and
+RadioLib's LR-FHSS transmitter, which nothing here uses (the core base's `helpers/stm32/NoLrFhss.cpp`), and
+from one SHA-512 in place of two (`ED25519_SHARED_SHA512`).
 
 The parts, each with its build flag (`NO_FORK_<PART>`): `get-config` (`get config`), `at`, `trigger`
 (`trigger test`, `trigger private`), `retx` (`retx.*`), `filter`, `mesh-clock` (`clock.mesh`),
