@@ -203,15 +203,22 @@ static inline bool upkeepAdvertAllowed(UpkeepAdverts* t, const uint8_t* key, uin
 // ESP32 at 1 March 2026), so until someone sets it every advert was dropped. Now the node keeps
 // the newest timestamp it sent on flash, written at most once an hour, and while its clock is
 // below UPKEEP_CLOCK_FLOOR (never set) its first one since boot goes past that instead; and it never
-// sends a timestamp at or below its previous one since boot. A node with a set clock sends its clock.
+// sends a timestamp at or below its previous one since boot. A node with a set clock sends its clock,
+// unless a restart finds it a little behind the stamp on flash: such a jump was sent before it was set.
+// Then the first one goes just past the jump and the few that followed it, each a second later. A
+// stamp further ahead than that is a clock that once ran wrong, and the clock is sent.
 #define UPKEEP_CLOCK_FLOOR      1793491200UL   // 2026-11-01: before lou-21 was built, never set
 #define UPKEEP_STAMP_SAVE_SECS  3600UL
+#define UPKEEP_STAMP_AHEAD_SECS (6 * 3600UL)   // six restarts without the time
+#define UPKEEP_STAMP_PAST_SECS  60UL
 
 // `saved` the stamp on flash (0: none), `last` the one sent since boot (0: none).
 static inline uint32_t upkeepAdvertStamp(uint32_t clock, uint32_t saved, uint32_t last) {
   uint32_t t = clock;
   if (last == 0 && clock < UPKEEP_CLOCK_FLOOR && saved != 0 && t <= saved + UPKEEP_STAMP_SAVE_SECS) {
     t = saved + UPKEEP_STAMP_SAVE_SECS + 1;
+  } else if (last == 0 && clock <= saved && saved - clock <= UPKEEP_STAMP_AHEAD_SECS) {
+    t = saved + UPKEEP_STAMP_PAST_SECS;
   }
   if (last != 0 && t <= last) t = last + 1;
   return t;

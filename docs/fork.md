@@ -44,7 +44,8 @@ the command plane `at` is refused as not allowed. An app slot is 1 310 720 bytes
 and the STM32WLE5 has 229 376 bytes of flash.
 
 The Station G2 and G3 (with and without logging), whose application partition is 1 310 720 bytes
-too, have `asarrc` without `get config`. Every setting still answers its own `get`.
+too, have `asarrc` without `get config`, and the G3 also without `retx`. Every setting that is there
+still answers its own `get`.
 
 An Observer node on an older image reaches the full image by its ordinary update, through an alias
 manifest: a node on `ar` or `rc` (up to lou-20) or `arrc` (lou-21) asks for its own combination

@@ -233,6 +233,26 @@ TEST(UpkeepAdvertStamp, WithoutAClockOnlyTheFirstAdvertSinceBootJumpsTheHour) {
   EXPECT_GT(last, before) << "above every stamp sent before it";
 }
 
+// A power cut, an advert past the hour, the clock set, and a restart that keeps it (an ESP32's does).
+TEST(UpkeepAdvertStamp, ARestartWithTheClockSetStaysAboveTheJumpBeforeIt) {
+  uint32_t saved = REAL, last = 0;
+  last = upkeepAdvertStamp(NRF_START + 20, saved, last);
+  ASSERT_TRUE(upkeepAdvertStampSave(last, saved));
+  saved = last;
+  for (uint32_t t = 600; t <= 1800; t += 600) last = upkeepAdvertStamp(REAL + t, saved, last);
+  const uint32_t first = upkeepAdvertStamp(REAL + 2400, saved, 0);
+  EXPECT_GT(first, last) << "a companion drops it otherwise";
+  EXPECT_LE(first, saved + UPKEEP_STAMP_PAST_SECS);
+  EXPECT_EQ(saved + 100, upkeepAdvertStamp(saved + 100, saved, 0)) << "the clock has passed it";
+}
+
+TEST(UpkeepAdvertStamp, OnlyAStampALittleAheadIsAJump) {
+  const uint32_t saved = REAL + UPKEEP_STAMP_AHEAD_SECS;
+  EXPECT_EQ(saved + UPKEEP_STAMP_PAST_SECS, upkeepAdvertStamp(REAL, saved, 0));
+  EXPECT_EQ(REAL - 1, upkeepAdvertStamp(REAL - 1, saved, 0)) << "a clock that once ran wrong";
+  EXPECT_EQ(REAL + UPKEEP_STAMP_PAST_SECS, upkeepAdvertStamp(REAL, REAL, 0));
+}
+
 TEST(UpkeepAdvertStamp, NeverAtOrBelowThePreviousOneSinceBoot) {
   EXPECT_EQ(REAL + 1, upkeepAdvertStamp(REAL, 0, REAL));
   EXPECT_EQ(REAL + 501, upkeepAdvertStamp(REAL - 3600, 0, REAL + 500));   // a clock stepped back
