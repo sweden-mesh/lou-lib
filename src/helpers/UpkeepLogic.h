@@ -201,8 +201,8 @@ static inline bool upkeepAdvertAllowed(UpkeepAdverts* t, const uint8_t* key, uin
 // A companion that knows a node drops its advert as a replay unless the timestamp is above the
 // last one it stored. After a power cut a node's clock starts over (an nRF52 at 15 May 2024, an
 // ESP32 at 1 March 2026), so until someone sets it every advert was dropped. Now the node keeps
-// the newest timestamp it sent on flash, written at most once an hour, and while its clock is
-// below UPKEEP_CLOCK_FLOOR (never set) its first one since boot goes past that instead; and it never
+// the newest timestamp it sent on flash, written at most once an hour and once after a restart, and
+// while its clock is below UPKEEP_CLOCK_FLOOR (never set) its first one since boot goes past that instead; and it never
 // sends a timestamp at or below its previous one since boot. A node with a set clock sends its clock,
 // unless a restart finds it a little behind the stamp on flash: such a jump was sent before it was set.
 // Then the first one goes just past the jump and the few that followed it, each a second later. A
