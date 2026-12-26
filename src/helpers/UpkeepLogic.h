@@ -224,9 +224,11 @@ static inline uint32_t upkeepAdvertStamp(uint32_t clock, uint32_t saved, uint32_
   return t;
 }
 
-// Whether a stamp sent goes to flash: a set clock's, an hour past the one there.
-static inline bool upkeepAdvertStampSave(uint32_t stamp, uint32_t saved) {
-  return stamp >= UPKEEP_CLOCK_FLOOR && stamp > saved + UPKEEP_STAMP_SAVE_SECS;
+// Whether a stamp sent goes to flash: a set clock's, an hour past the one there. And the first one since
+// boot when it went past the clock, or the next restart would send the same stamp again.
+static inline bool upkeepAdvertStampSave(uint32_t stamp, uint32_t saved, uint32_t clock, uint32_t last) {
+  if (stamp < UPKEEP_CLOCK_FLOOR) return false;
+  return stamp > saved + UPKEEP_STAMP_SAVE_SECS || (last == 0 && stamp > clock);
 }
 
 // ---- retransmit suppression and contention (L21-I3) ---------------------------------------

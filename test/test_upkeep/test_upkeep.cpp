@@ -224,8 +224,9 @@ TEST(UpkeepAdvertStamp, AfterAPowerCutTheAdvertStaysAboveWhatWasSent) {
 TEST(UpkeepAdvertStamp, WithoutAClockOnlyTheFirstAdvertSinceBootJumpsTheHour) {
   uint32_t saved = REAL, last = 0;
   for (int i = 0; i < 50; i++) {
+    const uint32_t before = last;
     last = upkeepAdvertStamp(NRF_START + 20 + i * 60, saved, last);
-    if (upkeepAdvertStampSave(last, saved)) saved = last;
+    if (upkeepAdvertStampSave(last, saved, NRF_START + 20 + i * 60, before)) saved = last;
   }
   EXPECT_EQ(REAL + UPKEEP_STAMP_SAVE_SECS + 1 + 49, last);
   const uint32_t before = last;
@@ -237,7 +238,7 @@ TEST(UpkeepAdvertStamp, WithoutAClockOnlyTheFirstAdvertSinceBootJumpsTheHour) {
 TEST(UpkeepAdvertStamp, ARestartWithTheClockSetStaysAboveTheJumpBeforeIt) {
   uint32_t saved = REAL, last = 0;
   last = upkeepAdvertStamp(NRF_START + 20, saved, last);
-  ASSERT_TRUE(upkeepAdvertStampSave(last, saved));
+  ASSERT_TRUE(upkeepAdvertStampSave(last, saved, NRF_START + 20, 0));
   saved = last;
   for (uint32_t t = 600; t <= 1800; t += 600) last = upkeepAdvertStamp(REAL + t, saved, last);
   const uint32_t first = upkeepAdvertStamp(REAL + 2400, saved, 0);
@@ -260,11 +261,27 @@ TEST(UpkeepAdvertStamp, NeverAtOrBelowThePreviousOneSinceBoot) {
 }
 
 TEST(UpkeepAdvertStamp, FlashIsWrittenAtMostHourlyAndOnlyFromASetClock) {
-  EXPECT_TRUE(upkeepAdvertStampSave(REAL, 0));
-  EXPECT_FALSE(upkeepAdvertStampSave(REAL + UPKEEP_STAMP_SAVE_SECS, REAL));
-  EXPECT_TRUE(upkeepAdvertStampSave(REAL + UPKEEP_STAMP_SAVE_SECS + 1, REAL));
-  EXPECT_FALSE(upkeepAdvertStampSave(NRF_START + 100, 0));
-  EXPECT_FALSE(upkeepAdvertStampSave(UPKEEP_CLOCK_FLOOR - 1, 0));
+  EXPECT_TRUE(upkeepAdvertStampSave(REAL, 0, REAL, 0));
+  EXPECT_FALSE(upkeepAdvertStampSave(REAL + UPKEEP_STAMP_SAVE_SECS, REAL, REAL + UPKEEP_STAMP_SAVE_SECS, 0));
+  EXPECT_TRUE(upkeepAdvertStampSave(REAL + UPKEEP_STAMP_SAVE_SECS + 1, REAL, REAL + UPKEEP_STAMP_SAVE_SECS + 1, 0));
+  EXPECT_FALSE(upkeepAdvertStampSave(NRF_START + 100, 0, NRF_START + 100, 0));
+  EXPECT_FALSE(upkeepAdvertStampSave(UPKEEP_CLOCK_FLOOR - 1, 0, NRF_START, 0));
+  EXPECT_FALSE(upkeepAdvertStampSave(REAL + 61, REAL, REAL - 100, REAL + 60)) << "only the first one since boot";
+}
+
+// Restarts in a row with the clock set and behind the stamp on flash.
+TEST(UpkeepAdvertStamp, EachRestartBehindTheStampSendsALaterOne) {
+  uint32_t saved = REAL + 3000, sent = 0;
+  for (int boot = 0; boot < 5; boot++) {
+    const uint32_t clock = REAL + boot * 100;
+    uint32_t last = 0;
+    for (int i = 0; i < 3; i++) {
+      const uint32_t stamp = upkeepAdvertStamp(clock + i, saved, last);
+      EXPECT_GT(stamp, sent) << "restart " << boot << ", advert " << i;
+      if (upkeepAdvertStampSave(stamp, saved, clock + i, last)) saved = stamp;
+      last = sent = stamp;
+    }
+  }
 }
 
 // ---- the file ----
