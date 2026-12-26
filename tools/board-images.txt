@@ -12,11 +12,12 @@
 # watchdog; retx, filter and mesh-clock go with it). At least 200 bytes stay free.
 # What each part is: PARTS in board_images.py. Sizes measured at lou-24rc9, L24-81.
 
-# ESP32, 1 310 720 bytes of app slot: asarrc is up to 2.4 KB over with get config.
+# ESP32, 1 310 720 bytes of app slot: asarrc is up to 2.4 KB over with get config, and with the lou-25 work
+# the Station G3 was 173 bytes over without it (measured 2026-12-26, L25-1).
 Station_G2_repeater                asarrc  get-config
 Station_G2_logging_repeater        asarrc  get-config
-Station_G3_ESP32_repeater          asarrc  get-config
-Station_G3_ESP32_logging_repeater  asarrc  get-config
+Station_G3_ESP32_repeater          asarrc  get-config retx
+Station_G3_ESP32_logging_repeater  asarrc  get-config retx
 
 # ESP32-C3, the same slot. asarrc is over by 16 816 bytes (Xiao), 2 560 (sx1262) and 912 (sx1268)
 # with every part left out, and the Xiao's arrc by 10 528.
