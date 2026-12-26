@@ -412,6 +412,19 @@ static inline bool slotMayStart(bool uses_jwt, ClockTrust trust) {
   return !uses_jwt || jwtClockAvailable(trust);
 }
 
+// Whether a lower slot that is not up keeps its position from the slots after it: it waits for
+// a clock, or it has not had its first try yet. One that tried and failed keeps none.
+static inline bool keepsPosition(bool enabled_and_ready, bool counted_as_active,
+                                 bool waits_for_clock, bool tried) {
+  return enabled_and_ready && !counted_as_active && (waits_for_clock || !tried);
+}
+
+// Whether a slot may take a position while lower slots keep theirs. Always when no other slot
+// holds one: the clock may never come, and one working slot is better than none.
+static inline bool positionLeft(int held_by_others, int kept_by_lower, int max_active) {
+  return held_by_others == 0 || held_by_others + kept_by_lower < max_active;
+}
+
 // How a given MQTT slot fares at bridge setup on this hardware. MQTTBridge's
 // setup loop iterates runtime slots in index order and connects the first
 // `max_active` *enabled* slots, skipping the rest (each WSS/TLS link needs
