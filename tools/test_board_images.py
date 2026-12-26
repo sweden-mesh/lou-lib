@@ -52,19 +52,21 @@ class Table(unittest.TestCase):
                 self.assertIn(combo, TABLE[b])
 
     def test_the_stm32_boards_keep_what_they_had(self):
-        # lou-23's images of these boards, with no more left out than lou-24rc9 left out
-        upkeep = {"upkeep", "retx", "filter"}
+        # what fitted with 200 bytes to spare when each part was tried (L25-6): a line may lose a part again only
+        # because the image grew, and then this changes with it
         for b in STM32:
-            extra = {"trigger", "get-config"} if b == "wio-e5-mini_repeater" else set()
-            self.assertLessEqual(set(TABLE[b]["asar"]), upkeep | extra)
-            if b != "wio-e5-mini_repeater":
-                self.assertLessEqual(set(TABLE[b]["asrc"]), upkeep | {"ladder", "mesh-clock", "at", "get-config"})
+            if b == "wio-e5-mini_repeater":
+                most = {"as": set(), "ar": {"get-config", "retx", "filter"}, "asar": {"get-config", "retx", "filter", "upkeep"}}
+            else:
+                most = {"as": set(), "ar": set(), "rc": {"get-config", "filter", "at", "ladder"}, "asar": {"filter"},
+                        "asrc": {"get-config", "retx", "filter", "at", "mesh-clock", "upkeep"}}
+            self.assertEqual({c: set(p) for c, p in TABLE[b].items()}, most, b)
 
     def test_upkeep_is_left_out_last(self):
         # the battery cut-off and the radio watchdog are what keeps a node safe without a visit
         for b in C3 + STM32:
             for combo, parts in TABLE[b].items():
-                if not (b in STM32 and combo in ("asar", "asrc")):
+                if (b, combo) != ("wio-e5-mini_repeater", "asar") and not (b in STM32 and combo == "asrc"):
                     self.assertNotIn("upkeep", parts, (b, combo))
         self.assertNotIn("arrc", TABLE["Tenstar_C3_sx1262_repeater"])   # it only fits without it (operator 2026-12-23)
 

@@ -141,7 +141,9 @@ What changes for a node that comes from lou-20 or older:
   hand. If it stays: check that the network lets NTP through, or set the clock on the
   console with `time <epoch>`; the tokens are then made again at once. `no clock` means the clock was never set (the board started at
   its power-on date) and the slot waits for one; the cure is the same. It keeps its place
-  meanwhile, except from a slot that would be the only one running.
+  meanwhile, except from a slot that would be the only one running. That one keeps the place it
+  took, also when the clock comes: on a board that runs two slots at once, the second token slot is
+  then off until it is set again or the node restarts with a clock.
   `get mqttN.diag` says `clock not verified: run time <epoch> or check NTP` or
   `clock not set: run time <epoch> or check NTP`.
 - **Four arriving messages are held; lou-20 held one.** A stranger's publish on a node's command topic
