@@ -413,7 +413,15 @@ This step moves every Observer node on the old prod channel. It has its own go, 
 
 Do steps 3 to 6 in MeshCore-lou-gdpr, with the same revision as core and Observer (or the next one),
 when its own preconditions are met (the gdpr fork's review passes, a gdpr fork tag cut after them,
-and the page token). Sign from the gdpr base, so the default repository is MeshCore-lou-gdpr.
+and the page token). First see that the base holds all of the gdpr fork's reviewed work: on 2026-12-26 it
+lacked the last review round, and no test showed it. In the gdpr base (empty output = all of it is there):
+
+```bash
+git fetch -q https://github.com/sweden-mesh/MeshCore-observer-gdpr.git feat/gdpr
+git log --oneline HEAD..FETCH_HEAD
+```
+
+Sign from the gdpr base, so the default repository is MeshCore-lou-gdpr.
 **gdpr gets no pointer**: no lou-gdpr node exists on the old channel, and the pointer tool refuses a
 gdpr release (`REFUSED: 144 problems, nothing written`).
 
