@@ -38,25 +38,26 @@ Tenstar_C3_sx1268_repeater asar
 Tenstar_C3_sx1268_repeater asrc  get-config
 Tenstar_C3_sx1268_repeater arrc  get-config retx filter at trigger mesh-clock ladder
 
-# STM32WLE5, 229 376 bytes of flash. Measured 2026-12-26 for lou-25, whose images for these boards
-# go without the gps commands (L25-6). asrc is 160 bytes over with upkeep in place of the ladder, and
-# would need 200 more to spare; on the Wio-E5 mini rc is 392 over with every part left out.
-# arrc fits none of them: it was 8 296 bytes over or more with every part left out.
+# STM32WLE5, 229 376 bytes of flash. Measured 2026-12-26 for lou-25, whose images for these boards go
+# without the gps commands (L25-6) and hold one SHA-512 instead of two (L25-8): at least 616 bytes free
+# in each, counted on the image file. asrc has upkeep in place of the ladder; both are 64 bytes over with every other part left out.
+# On the Wio-E5 mini rc is 592 over with upkeep and every other part left out; it fits without upkeep,
+# which is not listed. arrc fits none of them: it was 8 296 bytes over or more.
 RAK_3x72_repeater     as
 RAK_3x72_repeater     ar
-RAK_3x72_repeater     rc    get-config filter at ladder
-RAK_3x72_repeater     asar  filter
-RAK_3x72_repeater     asrc  get-config retx filter at mesh-clock upkeep
+RAK_3x72_repeater     rc    get-config filter at
+RAK_3x72_repeater     asar
+RAK_3x72_repeater     asrc  get-config filter at ladder
 Tiny_Relay_repeater   as
 Tiny_Relay_repeater   ar
-Tiny_Relay_repeater   rc    get-config filter at ladder
-Tiny_Relay_repeater   asar  filter
-Tiny_Relay_repeater   asrc  get-config retx filter at mesh-clock upkeep
+Tiny_Relay_repeater   rc    get-config filter at
+Tiny_Relay_repeater   asar
+Tiny_Relay_repeater   asrc  get-config filter at ladder
 wio-e5_repeater       as
 wio-e5_repeater       ar
-wio-e5_repeater       rc    get-config filter at ladder
-wio-e5_repeater       asar  filter
-wio-e5_repeater       asrc  get-config retx filter at mesh-clock upkeep
+wio-e5_repeater       rc    get-config filter at
+wio-e5_repeater       asar
+wio-e5_repeater       asrc  get-config filter at ladder
 wio-e5-mini_repeater  as
-wio-e5-mini_repeater  ar    get-config retx filter
-wio-e5-mini_repeater  asar  get-config retx filter upkeep
+wio-e5-mini_repeater  ar    get-config retx
+wio-e5-mini_repeater  asar  get-config retx filter

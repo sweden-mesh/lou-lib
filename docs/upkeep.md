@@ -2,8 +2,8 @@
 
 > In every image of this fork, from lou-21 ([fork.md](fork.md)). The radio watchdog is in the
 > images without Wi-Fi only: the Observer images have the Observer's own, `radio.watchdog`.
-> Four core images have no upkeep, for want of flash: `asrc` of the RAK3x72, the Tiny Relay and the
-> Wio-E5, and `asar` of the Wio-E5 mini ([fork.md](fork.md)). In lou-24 `asar` of the first three lacked it too.
+> In lou-24 seven core images had no upkeep, for want of flash: `asar` and `asrc` of the RAK3x72, the Tiny
+> Relay and the Wio-E5, and `asar` of the Wio-E5 mini ([fork.md](fork.md)). From lou-25 all have it.
 
 Four rules that keep a repeater on the mesh without a visit. Each is a setting, kept in the
 file `/upkeep`, and each can be changed over the command plane ([mqtt-control.md](mqtt-control.md)).

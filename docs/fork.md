@@ -31,11 +31,13 @@ place it is kept:
 | Xiao C3 | `as`, `ar`, `rc`, `asar`, `asrc` | `rc`: get-config, filter, ladder; `asar`: get-config, retx; `asrc`: get-config, retx, filter, at, ladder |
 | Tenstar C3 sx1262 | `as`, `ar`, `rc`, `asar`, `asrc` | `asrc`: get-config, retx |
 | Tenstar C3 sx1268 | those and `arrc` | `asrc`: get-config; `arrc`: everything but upkeep |
-| RAK3x72, Tiny Relay, Wio-E5 | `as`, `ar`, `rc`, `asar`, `asrc` | `rc`: get-config, filter, at, ladder; `asar`: filter; `asrc`: everything but the ladder |
-| Wio-E5 mini | `as`, `ar`, `asar` | `ar`: get-config, retx, filter; `asar`: those and upkeep |
+| RAK3x72, Tiny Relay, Wio-E5 | `as`, `ar`, `rc`, `asar`, `asrc` | `rc`: get-config, filter, at; `asrc`: those and the ladder |
+| Wio-E5 mini | `as`, `ar`, `asar` | `ar`: get-config, retx; `asar`: get-config, retx, filter |
 
-That is lou-25. In lou-24 the STM32WLE5 boards lacked more: the first three `get-config` in `ar`, `mesh-clock` and
-`retx` in `rc`, `upkeep` and `retx` in `asar` and the ladder in `asrc`, the Wio-E5 mini `trigger` in both.
+That is lou-25. In lou-24 the STM32WLE5 boards lacked more. The first three: `get-config` in `ar`; `mesh-clock`,
+`retx` and the ladder in `rc`; `upkeep`, `retx` and `filter` in `asar` and `asrc`, and `mesh-clock` in `asrc`. The Wio-E5
+mini: `trigger` and `filter` in `ar` and `asar`, and `upkeep` in `asar`. The room comes from leaving out the `gps` commands and
+from one SHA-512 in place of two (`ED25519_SHARED_SHA512` in the core base).
 
 The parts, each with its build flag (`NO_FORK_<PART>`): `get-config` (`get config`), `at`, `trigger`
 (`trigger test`, `trigger private`), `retx` (`retx.*`), `filter`, `mesh-clock` (`clock.mesh`),
