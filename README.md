@@ -20,9 +20,9 @@ repository. This repository makes no releases and no images; the bases do.
 
 The lou documentation is in [docs/](docs/README.md): what each feature does, how to set up a
 repeater, remote control, OTA and the channels, and how the images are built. The old
-repository, [MeshCore-lou](https://github.com/sweden-mesh/MeshCore-lou), still holds every
-release up to lou-23 and is the update channel of the nodes in the field until the first
-release from the new repositories ([docs/README.md](docs/README.md)).
+repository, [MeshCore-lou](https://github.com/sweden-mesh/MeshCore-lou), holds the releases up to
+lou-22 and lou-23's test versions, and moves the nodes that still ask it for updates to
+MeshCore-lou-observer ([docs/README.md](docs/README.md)).
 
 ## It cannot be built on its own
 

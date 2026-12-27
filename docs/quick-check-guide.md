@@ -47,9 +47,8 @@ name, no `-observer` in `ver`): it has no Wi-Fi, no MQTT and no slot. Of section
 
 - The firmware images for the board, from the
   [firmware page](https://sweden-mesh.github.io/firmware/), or from the
-  [releases page](https://github.com/sweden-mesh/MeshCore-lou/releases) of the old repository,
-  MeshCore-lou, which still holds every release until the first one from the new repositories
-  ([README.md](README.md)). Each release has two files per board:
+  [releases page](https://github.com/sweden-mesh/MeshCore-lou-observer/releases) of
+  MeshCore-lou-observer, or [MeshCore-lou-core's](https://github.com/sweden-mesh/MeshCore-lou-core/releases) for a board without Wi-Fi. Each release has two files per board:
   - `<board>_repeater_observer_mqtt-<chip>-<version>.bin`: the app image.
   - `<board>_repeater_observer_mqtt-<chip>-<version>-merged.bin`: the full image.
 
