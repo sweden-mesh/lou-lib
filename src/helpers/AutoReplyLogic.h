@@ -1196,6 +1196,25 @@ static inline const char* autoReplyModeName(uint8_t mode) {
   }
 }
 
+// Everything `get autoreply` says, on one line, the channels last: they are what can be long.
+// `10-120 s/16` is a window of 10 to 120 s in 16 slots, left out when the line has no room for it;
+// `get autoreply.window` and `get autoreply.slots` say them anyway.
+static inline void autoReplyLine(char* out, size_t size, bool on, uint8_t mode, bool priv,
+                                 bool direct_flood, int hops, int window_start, int window_end,
+                                 int slots, const char* scope, const char* legacy, bool no_hint,
+                                 const char* channels) {
+  char spread[40];
+  snprintf(spread, sizeof(spread), "%d-%d s/%d, ", window_start, window_end, slots);
+  for (int with = 1; with >= 0; with--) {
+    int len = snprintf(out, size, "> %s, mode %s, private %s, direct %s, %d hops, %sscope %s, "
+                                  "legacy %s%s: %s",
+                       on ? "on" : "off", autoReplyModeName(mode), priv ? "on" : "off",
+                       direct_flood ? "flood" : "0-hop", hops, with ? spread : "", scope, legacy,
+                       no_hint ? ", no hint" : "", channels);
+    if (len >= 0 && (size_t)len < size) return;
+  }
+}
+
 // Read a mode name as `set autoreply.mode` takes it. Measured the same way an
 // on/off argument is, so 'flooding' does not pass as 'flood'; and only the three
 // standing modes are accepted, for the reason autoReplyModeName gives. 'out' is

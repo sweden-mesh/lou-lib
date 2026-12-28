@@ -1186,6 +1186,50 @@ TEST(CoreBuild, SilentUntilARegionIsSet) {
   EXPECT_STREQ("on, inert: no MQTT", autoReplyLegacyState(true, false));
 }
 
+// `get autoreply` in one answer of at most 159 characters, with the channels as
+// AutoReply::describeChannels writes them for a node in Jonkoping.
+TEST(AutoReplyLine, SaysTheWindowAndTheSlotsWithTwoChannels) {
+  char line[160];
+  autoReplyLine(line, sizeof(line), true, AUTOREPLY_MODE_FLOOD, false, true, 8, 10, 120, 16, "se-jkp",
+                "off", false, "#test-se-jkp (region default) + national #test-se (first label)");
+  EXPECT_STREQ("> on, mode flood, private off, direct flood, 8 hops, 10-120 s/16, scope se-jkp, "
+               "legacy off: #test-se-jkp (region default) + national #test-se (first label)", line);
+}
+
+// The old channel too: no room, and the line is the one lou-24 gives.
+TEST(AutoReplyLine, IsAsBeforeWithThreeChannels) {
+  char line[160];
+  const char* three = "#test-se-jkp (region home) + legacy #test-jkg + national #test-se (first label)";
+  autoReplyLine(line, sizeof(line), true, AUTOREPLY_MODE_FLOOD, false, true, 8, 10, 120, 16, "se-jkp",
+                "on", false, three);
+  EXPECT_EQ(std::string("> on, mode flood, private off, direct flood, 8 hops, scope se-jkp, legacy on: ") + three,
+            std::string(line));
+}
+
+TEST(AutoReplyLine, LeavesThemOutRatherThanCutAChannel) {
+  char line[160];
+  // one character too many with them: the names below are as long as that takes
+  std::string channels(159 - strlen("> on, mode flood, private off, direct 0-hop, 8 hops, 10-600 s/16, "
+                                    "scope se-jkp, legacy off, no hint: "), 'c');
+  autoReplyLine(line, sizeof(line), true, AUTOREPLY_MODE_FLOOD, false, false, 8, 10, 600, 16, "se-jkp",
+                "off", true, channels.c_str());
+  EXPECT_EQ(159u, strlen(line));
+  EXPECT_NE(nullptr, strstr(line, "10-600 s/16"));
+  channels += "c";
+  autoReplyLine(line, sizeof(line), true, AUTOREPLY_MODE_FLOOD, false, false, 8, 10, 600, 16, "se-jkp",
+                "off", true, channels.c_str());
+  EXPECT_EQ("> on, mode flood, private off, direct 0-hop, 8 hops, scope se-jkp, legacy off, no hint: " + channels,
+            std::string(line));
+}
+
+TEST(AutoReplyLine, OffAndTooLongStaysInsideTheAnswer) {
+  char line[160];
+  autoReplyLine(line, sizeof(line), false, AUTOREPLY_MODE_FLOOD, true, false, 3, 10, 120, 16, "request",
+                "off", false, std::string(200, 'c').c_str());
+  EXPECT_EQ(159u, strlen(line));
+  EXPECT_EQ(0, strncmp(line, "> off, mode flood, private on, direct 0-hop, 3 hops, scope request, legacy off: cc", 80));
+}
+
 TEST(LegacyState, InertWithoutAnIataCode) {
   EXPECT_STREQ("on", autoReplyLegacyState(true, true));
   EXPECT_STREQ("off", autoReplyLegacyState(false, true));

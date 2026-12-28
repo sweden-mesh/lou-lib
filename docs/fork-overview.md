@@ -209,7 +209,7 @@ To turn it off again: `set autoreply off`.
 | `set autoreply.national auto\|off\|<region>` | `auto` | Also answer on `#test-<country>`, the country found in the region table (`se` for `se-jkp`), or the region named; its replies flood in that region (lou-19). A reply there costs the whole country airtime: send one `test`, wait two minutes, do not repeat it. [The national channel](autoreply.md) |
 | `set autoreply.mode flood\|private\|direct` | `flood` | How a request that names no mode is answered. `private` and `direct` answer with a text message to the requester alone, and only when the request carries their key. |
 | `set autoreply.private on\|off` | `on` | Whether a test request sent to this repeater alone, off the channel, is answered. On since 2026-09-20: a private request is answered privately, and one that is never answered reads like a dead repeater. |
-| `get autoreply` | — | Current state, in one line. |
+| `get autoreply` | — | Current state, in one line, from lou-25 with the window and the slots: `10-120 s/16` is 10 to 120 s in 16 slots (left out when the channels need the room). |
 | `get autoreply.channel` | — | The channels the node answers on. **Read-only** — they follow `autoreply.region` and, with legacy on, `mqtt.iata`. |
 | `get autoreply.hops` | — | Read the hop limit back. |
 | `get autoreply.direct.flood` | — | Read the direct-reply mode back. |
