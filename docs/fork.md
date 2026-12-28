@@ -209,6 +209,10 @@ the storage is opened. The spare place is the 20 KB below 0xD4000, at the end of
 An image that reaches into it does without. The base's `platformio.ini` turns it on with
 `LOU_FLASH_JOURNAL` and four `--wrap` lines in `[nrf52_base]`.
 
+- The spare place is masked with the chip's own random numbers, page by page. It lies in the part of the
+  flash that the bootloader shows as `CURRENT.UF2`, and would otherwise give the private key to whoever
+  gets that file. The file still shows the rest of that area. On boards without a separate flash chip the
+  contacts, the channels and the channels' keys are among it, as in stock MeshCore: do not share it.
 - A save takes about twice as long, because each page is written twice.
 - The second file system, with contacts, channels and the channels' keys (from 0xD4000, or on a separate
   chip), is not covered.

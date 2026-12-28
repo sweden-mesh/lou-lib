@@ -1,6 +1,7 @@
 // A flash page rewritten through the journal (src/helpers/FlashJournal.h, lou-25): a power cut at any
 // flash operation leaves the page as it was or as it was to be, after the next start.
 #include <gtest/gtest.h>
+#include <algorithm>
 #include <vector>
 #include "helpers/FlashJournal.h"
 
@@ -47,6 +48,16 @@ struct FakeFlash : FlashJournalIo {
     return true;
   }
   void read(void* d, uint32_t a, uint32_t n) override { memcpy(d, &mem[a - BASE], n); }
+  uint32_t chip = 0x1234567;           // what only this chip knows
+  uint32_t sum(uint32_t p, const uint8_t* d) override {
+    uint32_t x = chip ^ p;
+    for (uint32_t i = 0; i < PG; i++) x = (x ^ d[i]) * 16777619u;
+    return x;
+  }
+  void mask(uint32_t p, uint32_t sum, uint8_t* d) override {
+    uint32_t x = chip ^ p * 2654435761u ^ sum;
+    for (uint32_t i = 0; i < PG; i++) { x = x * 1664525u + 1013904223u; d[i] ^= (uint8_t)(x >> 24); }
+  }
   std::vector<uint8_t> page(uint32_t p) { return std::vector<uint8_t>(&mem[p - BASE], &mem[p - BASE] + PG); }
 };
 
@@ -269,6 +280,48 @@ TEST(FlashJournal, NoNoteForASparePageThatIsWrong) {
   f.dead = BASE;
   EXPECT_TRUE(j.save(STORE, data(3).data()));
   for (uint32_t i = 0; i < PG; i++) ASSERT_EQ(f.mem[LOG + i], 0xFF) << i;
+}
+
+// The bootloader shows the spare places to a computer. Whatever happens to the save, no piece of the page
+// (16 looked for, spread over it) stands there as it is, and the caller's buffer is as it was.
+static bool shows(const FakeFlash& f, const std::vector<uint8_t>& d) {
+  for (uint32_t i = 0; i + 8 <= PG; i += 256)
+    if (std::search(f.mem.begin(), f.mem.begin() + FLASH_JOURNAL_SIZE, d.begin() + i, d.begin() + i + 8) != f.mem.begin() + FLASH_JOURNAL_SIZE) return true;
+  return false;
+}
+TEST(FlashJournal, TheSparePlacesNeverShowThePage) {
+  { FakeFlash f; memcpy(&f.mem[PG + 40], &data(5)[768], 8); ASSERT_TRUE(shows(f, data(5))); }   // the look itself works
+  FakeFlash full;   // the next save erases the log first: seven operations instead of six
+  { FlashJournal j(full, BASE, STORE, STORE_END); for (int i = 0; i < (int)FLASH_JOURNAL_NOTES; i++) j.save(STORE, data(100).data()); }
+  EXPECT_FALSE(shows(full, data(100)));
+  full.ops = 0;
+  for (bool log_full : { false, true }) for (int cut = 0; cut <= 7; cut++) for (int part = 0; part < 3; part++) for (int refuse = 0; refuse <= 7; refuse++) {
+    FakeFlash f = log_full ? full : FakeFlash(); FlashJournal j(f, BASE, STORE, STORE_END);
+    f.cut_at = cut; f.part = part; f.refuse = refuse;
+    auto d = data(5);
+    bool cut_off = false;
+    try { j.save(STORE, d.data()); } catch (Cut&) { cut_off = true; }
+    EXPECT_FALSE(shows(f, data(5))) << cut << "/" << part << " refused " << refuse;
+    if (!cut_off) EXPECT_EQ(d, data(5));
+    f.cut_at = f.refuse = 0;
+    start(f);
+    EXPECT_FALSE(shows(f, data(5)));
+  }
+}
+
+// Two files from the same radio, before and after a change: what both have in common must not show what
+// the mask is. Another chip can not read them at all.
+TEST(FlashJournal, OtherContentHasAnotherMaskAndAnotherChipReadsNothing) {
+  auto a = data(5), b = a; b[2000] ^= 1;
+  FakeFlash f, g;
+  FlashJournal(f, BASE, STORE, STORE_END).save(STORE, a.data());
+  FlashJournal(g, BASE, STORE, STORE_END).save(STORE, b.data());
+  int same = 0;
+  for (uint32_t i = 0; i < PG; i++) same += f.mem[i] == g.mem[i];
+  EXPECT_LT(same, 64);
+  FakeFlash other = halfDone();
+  other.chip ^= 1;
+  EXPECT_FALSE(start(other));
 }
 
 int main(int argc, char** argv) {

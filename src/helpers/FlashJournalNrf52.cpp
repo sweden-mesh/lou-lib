@@ -6,9 +6,11 @@
 
 #include <Arduino.h>
 #include <InternalFileSystem.h>
+#include <SHA256.h>
 #include "flash/flash_nrf5x.h"
 #include "flash/flash_cache.h"
 #include "FlashJournal.h"
+#include "FlashJournalMask.h"
 
 #define STORE_FIRST  0xED000u   // the core's InternalFS: seven pages, up to the bootloader
 #define STORE_END    0xF4000u
@@ -29,6 +31,19 @@ struct Nrf52Io : FlashJournalIo {
   bool erase(uint32_t page) override { return s_cache->erase(page); }
   bool write(uint32_t addr, const void* src, uint32_t len) override { return s_cache->program(addr, src, len) == len; }
   void read(void* dst, uint32_t addr, uint32_t len) override { memcpy(dst, (const void*)addr, len); }
+  uint32_t sum(uint32_t page, const uint8_t* data) override {
+    uint32_t s[8];
+    return flashJournalSum<SHA256>(secret(s), page, data, FLASH_JOURNAL_PAGE);
+  }
+  void mask(uint32_t page, uint32_t sum, uint8_t* data) override {
+    uint32_t s[8];
+    flashJournalMask<SHA256>(secret(s), page, sum, data, FLASH_JOURNAL_PAGE);
+  }
+  // The chip's own random numbers, made in the factory. They are not in the flash, so no copy of it has them.
+  static const uint32_t* secret(uint32_t s[8]) {
+    for (int i = 0; i < 4; i++) { s[i] = NRF_FICR->ER[i]; s[4 + i] = NRF_FICR->IR[i]; }
+    return s;
+  }
 };
 static Nrf52Io s_io;
 static FlashJournal s_journal(s_io, JOURNAL_AT, STORE_FIRST, STORE_END);

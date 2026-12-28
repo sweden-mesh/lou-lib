@@ -15,8 +15,13 @@
 // start means that the page may be half done: it is written again from the spare place.
 //
 // Five pages: four spare places used in turn, to spread the wear, and the log with 128 notes. A note
-// is mark and place, page, CRC of the data, CRC of the note, and the two words that cross it out. Each
+// is mark and place, page, checksum of the data, CRC of the note, and the two words that cross it out. Each
 // word is written once between two erases, but for a repeat after a failure or a cut.
+//
+// The spare places lie in the program's area, and in update mode the bootloader shows that area to a
+// computer as the file CURRENT.UF2. They hold whole pages of the storage, the radio's private key
+// among them, so they are written masked, and only the chip that wrote them can read them. The file still
+// shows what else lies in that area, such as the contacts' file system on boards without a flash chip for it.
 //
 // Older firmware does not read the log. After a power cut, firmware with the journal must start once
 // before older firmware is flashed: else a later return to the journal puts an old page back.
@@ -30,11 +35,15 @@
 #define FLASH_JOURNAL_NOTES   (FLASH_JOURNAL_PAGE / FLASH_JOURNAL_NOTE)
 #define FLASH_JOURNAL_MARK    0x4C4A5200u   // "LJR" and the place in the lowest byte
 
-// The flash below. `write` takes whole words; both say whether the flash reported success.
+// The flash below. `write` takes whole words; both say whether the flash reported success. `sum` is a
+// page's checksum, which shows others only whether two saves of a page were alike. `mask` turns a page into what may be seen, and the
+// same call turns it back; another sum gives another mask.
 struct FlashJournalIo {
   virtual bool erase(uint32_t page) = 0;
   virtual bool write(uint32_t addr, const void* src, uint32_t len) = 0;
   virtual void read(void* dst, uint32_t addr, uint32_t len) = 0;
+  virtual uint32_t sum(uint32_t page, const uint8_t* data) = 0;
+  virtual void mask(uint32_t page, uint32_t sum, uint8_t* data) = 0;
 };
 
 class FlashJournal {
@@ -89,17 +98,22 @@ public:
 
   // Write a page so that a cut at any point leaves it old or new. False: the page is not right, and
   // the note stays, and a start before the next save tries again. Without a usable spare place the page is
-  // written as before, without protection.
-  bool save(uint32_t page, const uint8_t* data) {
+  // written as before, without protection. `data` is masked and turned back on the way.
+  bool save(uint32_t page, uint8_t* data) {
+    const uint32_t sum = _io.sum(page, data);
     uint32_t n = nextNote();
     bool noted = true;
     if (n >= FLASH_JOURNAL_NOTES) {
       noted = _io.erase(noteAt(0));
       n = 0;
     }
-    if (noted) noted = _io.erase(place(n)) && _io.write(place(n), data, FLASH_JOURNAL_PAGE) && same(place(n), data);
     if (noted) {
-      uint32_t w[4] = { FLASH_JOURNAL_MARK | (n % FLASH_JOURNAL_PLACES), page, crc(data, FLASH_JOURNAL_PAGE), 0 };
+      _io.mask(page, sum, data);
+      noted = _io.erase(place(n)) && _io.write(place(n), data, FLASH_JOURNAL_PAGE) && same(place(n), data);
+      _io.mask(page, sum, data);
+    }
+    if (noted) {
+      uint32_t w[4] = { FLASH_JOURNAL_MARK | (n % FLASH_JOURNAL_PLACES), page, sum, 0 };
       w[3] = crc(w, 12);
       noted = _io.write(noteAt(n), w, sizeof(w));
     }
@@ -126,7 +140,8 @@ public:
     if (w[0] != (FLASH_JOURNAL_MARK | (n % FLASH_JOURNAL_PLACES))) return false;
     if (!looksAfter(w[1]) || w[1] % FLASH_JOURNAL_PAGE != 0) return false;
     _io.read(buf, place(n), FLASH_JOURNAL_PAGE);
-    if (crc(buf, FLASH_JOURNAL_PAGE) != w[2]) return false;
+    _io.mask(w[1], w[2], buf);
+    if (_io.sum(w[1], buf) != w[2]) return false;
     if (!rewrite(w[1], buf)) return false;   // also when it reads right: the last words may be weak
     crossOut(n);
     return true;

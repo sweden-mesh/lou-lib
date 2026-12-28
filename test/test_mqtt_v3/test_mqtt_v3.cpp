@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 #include <ed_25519.h>
+#include "helpers/FlashJournalMask.h"
 #include "helpers/MqttControlV3.h"
 #include "mcc3_vectors.h"
 
@@ -1761,6 +1762,26 @@ TEST(Mcc3AliveVersion, TheAliveMessageCarriesTheWholeHash) {
     ASSERT_LE(strlen(got), (size_t)MCC3_ALIVE_MAX_VERSION) << v;
     EXPECT_STREQ("-1a2b3c4d", got + strlen(got) - 9) << v;
   }
+}
+
+// The nRF52 save journal's mask and checksum (FlashJournalMask.h), here because this suite has the real
+// SHA-256. The answers are Python's hashlib's; bytes 0-7, 32-39 and 72-79 lie in three different blocks.
+TEST(FlashJournalMask, KnownAnswer) {
+  uint32_t secret[8];
+  for (uint32_t i = 0; i < 8; i++) secret[i] = 0x11111111u * (i + 1);
+  uint8_t d[80], was[80];
+  for (int i = 0; i < 80; i++) d[i] = was[i] = (uint8_t)(i * 7 + 3);
+  const uint32_t sum = flashJournalSum<SHA256>(secret, 0xED000, d, sizeof(d));
+  EXPECT_EQ(sum, 0xbb58251du);
+  flashJournalMask<SHA256>(secret, 0xED000, sum, d, sizeof(d));
+  const uint8_t want[24] = { 0x16, 0xd3, 0xf4, 0x84, 0x3d, 0x4f, 0x90, 0xb5,
+                             0xbc, 0x1b, 0xff, 0x19, 0xdd, 0x77, 0x8c, 0x98,
+                             0x4c, 0x53, 0x75, 0xe9, 0xab, 0xe4, 0x1c, 0x82 };
+  EXPECT_EQ(memcmp(d, want, 8), 0);
+  EXPECT_EQ(memcmp(d + 32, want + 8, 8), 0);
+  EXPECT_EQ(memcmp(d + 72, want + 16, 8), 0);
+  flashJournalMask<SHA256>(secret, 0xED000, sum, d, sizeof(d));
+  EXPECT_EQ(memcmp(d, was, sizeof(d)), 0);
 }
 
 int main(int argc, char** argv) {
