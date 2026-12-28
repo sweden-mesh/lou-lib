@@ -169,6 +169,19 @@ TEST(FlashJournal, AnotherPagesOpenNoteIsLeftAlone) {
   EXPECT_EQ(f.page(STORE + PG), data(2));
 }
 
+// The log is full and its erase is refused, save after save: the last note is crossed out once, not
+// again and again (a word may be written twice between two erases).
+TEST(FlashJournal, AClosedNoteIsNotCrossedOutAgain) {
+  FakeFlash f; FlashJournal j(f, BASE, STORE, STORE_END);
+  for (int i = 0; i < FLASH_JOURNAL_NOTES; i++) ASSERT_TRUE(j.save(STORE, data(i).data()));
+  for (int i = 0; i < 5; i++) {
+    f.ops = 0; f.refuse = 1;   // the log's erase; then the page's erase and write are all that is left
+    ASSERT_TRUE(j.save(STORE, data(50 + i).data()));
+    EXPECT_EQ(f.ops, 3);
+  }
+  EXPECT_EQ(f.page(STORE), data(54));
+}
+
 // A save is six operations: spare page erased and written, note, page erased and written, crossed out.
 // The first save is not crossed out, and the second one's note is reported as written but is not there.
 TEST(FlashJournal, ANoteThatWasNeverStoredDoesNotLeaveTheOldOneOpen) {
@@ -250,7 +263,7 @@ TEST(FlashJournal, ANoteInTheWrongRowIsNotFollowed) {
 }
 
 // The spare page stored a wrong bit and the power goes while the page itself is written: a note would
-// point to bad data, so none is made, and an older note is left as it is.
+// point to bad data, so none is made.
 TEST(FlashJournal, NoNoteForASparePageThatIsWrong) {
   FakeFlash f; FlashJournal j(f, BASE, STORE, STORE_END);
   f.dead = BASE;

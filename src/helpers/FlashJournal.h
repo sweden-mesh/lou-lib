@@ -108,9 +108,9 @@ public:
       crossOut(n);
     } else if ((n = nextNote()) > 0) {
       // Without a note of its own, an older one for this page that is still open must not come back.
-      uint32_t of;
-      _io.read(&of, noteAt(n - 1) + 4, sizeof(of));
-      if (of == page) crossOut(n - 1);
+      uint32_t w[5];
+      _io.read(w, noteAt(n - 1), sizeof(w));
+      if (w[1] == page && w[4] == 0xFFFFFFFFu) crossOut(n - 1);
     }
     return true;
   }
