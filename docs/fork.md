@@ -196,6 +196,23 @@ Three files stay as they were: `/advstamp`, where losing it costs one early adve
 `/txbudget` and the OTA arrival marker, which are written just before a planned restart and read
 once.
 
+### A power cut under the file system (nRF52)
+
+Staged files do not help when the file system itself does not open. On nRF52 the core erases flash
+4 KB at a time and writes the page back for every small change, and both copies of the file system's
+root lie in the first page. A power cut in between left a storage that did not open, and the core then
+erases all of it: name, settings and the radio's key.
+
+From lou-25 the nRF52840 images write each page of that storage to a spare place first and note it in a
+log (`src/helpers/FlashJournal.h`). A page that was not finished is put back at the next start, before
+the storage is opened. The spare place is the 20 KB below 0xD4000, at the end of the program's own area.
+An image that reaches into it does without. The base's `platformio.ini` turns it on with
+`LOU_FLASH_JOURNAL` and three `--wrap` lines in `[nrf52_base]`.
+
+- A save takes about twice as long, because each page is written twice.
+- The contacts' own file system (from 0xD4000, or on a separate chip) is not covered.
+- Worn flash is not covered: a storage that does not open for another reason is still erased.
+
 ## Where the features attach
 
 All feature code lives in files of its own; the repeater's `MyMesh` holds one `Fork` object

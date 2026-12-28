@@ -1,0 +1,202 @@
+// A flash page rewritten through the journal (src/helpers/FlashJournal.h, lou-25): a power cut at any
+// flash operation leaves the page as it was or as it was to be, after the next start.
+#include <gtest/gtest.h>
+#include <vector>
+#include "helpers/FlashJournal.h"
+
+static const uint32_t PG = FLASH_JOURNAL_PAGE, BASE = 0xCF000, STORE = BASE + FLASH_JOURNAL_SIZE, STORE_END = STORE + 2 * PG;
+
+struct Cut {};
+struct FakeFlash : FlashJournalIo {
+  std::vector<uint8_t> mem = std::vector<uint8_t>(STORE_END - BASE, 0xFF);
+  std::vector<int> wear = std::vector<int>((STORE_END - BASE) / PG, 0);
+  int ops = 0, cut_at = 0, part = 0;   // part: 0 not begun, 1 half done, 2 done, then the power goes
+  int refuse = 0;                      // the operation that reports failure and does nothing
+  uint32_t dead = 0;                   // a page whose writes report success and store wrong bits
+  bool rewrites_word = false;
+  unsigned seed = 7;
+  unsigned rnd() { return (seed = seed * 1103515245u + 12345u) >> 8; }
+
+  bool erase(uint32_t p) override {
+    EXPECT_EQ(p % PG, 0u);
+    bool cut = ++ops == cut_at;
+    if (ops == refuse) return false;
+    if (!cut || part) {
+      wear[(p - BASE) / PG]++;
+      for (uint32_t i = 0; i < PG; i++) mem[p - BASE + i] |= cut && part == 1 ? (rnd() & rnd()) : 0xFF;
+    }
+    if (cut) throw Cut();
+    return true;
+  }
+  bool write(uint32_t a, const void* src, uint32_t n) override {
+    // The core writes in two halves of whole words: anything smaller than two words is lost there.
+    EXPECT_EQ(a % 4, 0u); EXPECT_EQ(n % 8, 0u);
+    const uint8_t* s = (const uint8_t*)src;
+    bool cut = ++ops == cut_at;
+    if (ops == refuse) return false;
+    uint32_t len = !cut ? n : part == 0 ? 0 : part == 1 ? n / 8 * 4 : n;
+    for (uint32_t i = 0; i < len; i++) {
+      if (mem[a - BASE + i] != 0xFF && s[i] != 0xFF) rewrites_word = true;
+      mem[a - BASE + i] &= (a & ~(PG - 1)) == dead ? (s[i] & 0xFE) : s[i];
+    }
+    if (cut) throw Cut();
+    return true;
+  }
+  void read(void* d, uint32_t a, uint32_t n) override { memcpy(d, &mem[a - BASE], n); }
+  std::vector<uint8_t> page(uint32_t p) { return std::vector<uint8_t>(&mem[p - BASE], &mem[p - BASE] + PG); }
+};
+
+static std::vector<uint8_t> data(int v) {
+  std::vector<uint8_t> d(PG);
+  for (uint32_t i = 0; i < PG; i++) d[i] = (uint8_t)(v * 31 + i * 7 + (i >> 8));
+  return d;
+}
+static bool start(FakeFlash& f) {
+  uint8_t buf[PG];
+  return FlashJournal(f, BASE, STORE, STORE_END).recover(buf);
+}
+
+TEST(FlashJournal, WritesThePageAndLeavesNothingToPutBack) {
+  FakeFlash f; FlashJournal j(f, BASE, STORE, STORE_END);
+  EXPECT_FALSE(start(f));
+  EXPECT_TRUE(j.save(STORE, data(1).data()));
+  EXPECT_EQ(f.page(STORE), data(1));
+  EXPECT_FALSE(start(f));
+  EXPECT_FALSE(f.rewrites_word);
+}
+
+// Before the first save, in the first notes, around a full log, and with old program code in the spare pages.
+TEST(FlashJournal, ACutAnywhereLeavesTheOldPageOrTheNew) {
+  for (int before : { 0, 1, 3, 4, 126, 127, 128, 129, -1 }) {
+    FakeFlash base;
+    FlashJournal prep(base, BASE, STORE, STORE_END);
+    if (before < 0) for (uint32_t i = 0; i < FLASH_JOURNAL_SIZE; i++) base.mem[i] = (uint8_t)base.rnd();
+    ASSERT_TRUE(prep.save(STORE + PG, data(50).data()) || before == 0);
+    for (int i = 1; i < before; i++) ASSERT_TRUE(prep.save(STORE + PG * (i % 2), data(i).data()));
+    const auto old0 = base.page(STORE), old1 = base.page(STORE + PG);
+    base.ops = 0;
+    FakeFlash whole = base;
+    FlashJournal(whole, BASE, STORE, STORE_END).save(STORE, data(200).data());
+    for (int cut = 1; cut <= whole.ops; cut++) for (int part = 0; part < 3; part++) {
+      FakeFlash f = base; f.cut_at = cut; f.part = part;
+      EXPECT_THROW(FlashJournal(f, BASE, STORE, STORE_END).save(STORE, data(200).data()), Cut);
+      f.cut_at = 0; f.ops = 0;
+      FakeFlash once = f;
+      start(once);
+      auto now = once.page(STORE);
+      EXPECT_TRUE(now == old0 || now == data(200)) << before << " saves before, cut " << cut << "/" << part;
+      EXPECT_EQ(once.page(STORE + PG), old1);
+      EXPECT_FALSE(start(once)) << "put back twice";
+      EXPECT_TRUE(FlashJournal(once, BASE, STORE, STORE_END).save(STORE, data(201).data()));
+      EXPECT_EQ(once.page(STORE), data(201));
+      EXPECT_FALSE(start(once));
+      for (int c2 = 1; c2 <= once.ops && c2 <= 4; c2++) for (int p2 = 0; p2 < 3; p2++) {   // the power goes while it is put back
+        FakeFlash again = f; again.cut_at = c2; again.part = p2;
+        try { start(again); } catch (Cut&) {}
+        again.cut_at = 0;
+        start(again);
+        EXPECT_EQ(again.page(STORE), now) << cut << "/" << part << " then " << c2 << "/" << p2;
+      }
+    }
+  }
+}
+
+TEST(FlashJournal, SpreadsTheWear) {
+  FakeFlash f; FlashJournal j(f, BASE, STORE, STORE_END);
+  for (int i = 0; i < 1280; i++) ASSERT_TRUE(j.save(STORE, data(i).data()));
+  for (int i = 0; i < 4; i++) EXPECT_EQ(f.wear[i], 320);
+  EXPECT_LE(f.wear[4], 10);
+  EXPECT_EQ(f.wear[5], 1280);
+}
+
+TEST(FlashJournal, AWornSparePageDoesNotStopASave) {
+  FakeFlash f; FlashJournal j(f, BASE, STORE, STORE_END);
+  f.dead = BASE;
+  EXPECT_TRUE(j.save(STORE, data(3).data()));
+  EXPECT_EQ(f.page(STORE), data(3));
+  EXPECT_FALSE(start(f));
+}
+
+// The flash refuses one operation, whichever: the page is right all the same, and stays right.
+TEST(FlashJournal, OneRefusedOperationDoesNotStopASave) {
+  for (int before : { 2, 128 }) for (int n = 1; n <= 8; n++) {
+    FakeFlash f; FlashJournal j(f, BASE, STORE, STORE_END);
+    for (int i = 0; i < before; i++) ASSERT_TRUE(j.save(STORE, data(i).data()));
+    f.ops = 0; f.refuse = n;
+    EXPECT_TRUE(j.save(STORE, data(77).data())) << n;
+    f.refuse = 0;
+    start(f);
+    EXPECT_EQ(f.page(STORE), data(77)) << n;
+  }
+}
+
+TEST(FlashJournal, APageThatDoesNotTakeTheDataIsTriedAgainAtTheNextStart) {
+  FakeFlash f; FlashJournal j(f, BASE, STORE, STORE_END);
+  f.dead = STORE;
+  EXPECT_FALSE(j.save(STORE, data(3).data()));
+  EXPECT_FALSE(start(f));
+  f.dead = 0;
+  EXPECT_TRUE(start(f));
+  EXPECT_EQ(f.page(STORE), data(3));
+}
+
+TEST(FlashJournal, LooksAfterItsOwnPagesOnly) {
+  FakeFlash f; FlashJournal j(f, BASE, STORE + PG, STORE_END);
+  EXPECT_FALSE(j.looksAfter(STORE));
+  EXPECT_TRUE(j.looksAfter(STORE + PG));
+  EXPECT_FALSE(j.looksAfter(STORE_END));
+  // A note for a page outside them is not followed.
+  uint8_t buf[PG];
+  FakeFlash g; FlashJournal wide(g, BASE, STORE, STORE_END);
+  g.cut_at = 4; g.part = 2;   // the page erased, nothing written
+  EXPECT_THROW(wide.save(STORE, data(4).data()), Cut);
+  g.cut_at = 0;
+  EXPECT_FALSE(FlashJournal(g, BASE, STORE + PG, STORE_END).recover(buf));
+  EXPECT_TRUE(start(g));
+  EXPECT_EQ(g.page(STORE), data(4));
+}
+
+// The power goes after the note is whole and the page is erased, then something in the note or in the
+// spare page is no longer what was written: nothing is put back from it.
+static FakeFlash halfDone(int before = 0) {
+  FakeFlash f; FlashJournal j(f, BASE, STORE, STORE_END);
+  for (int i = 0; i < before; i++) j.save(STORE, data(i).data());
+  f.ops = 0; f.cut_at = 4; f.part = 2;
+  EXPECT_THROW(j.save(STORE, data(9).data()), Cut);
+  f.cut_at = 0;
+  return f;
+}
+static const uint32_t LOG = FLASH_JOURNAL_PLACES * PG;
+
+TEST(FlashJournal, NothingIsPutBackFromADamagedNoteOrSparePage) {
+  FakeFlash whole = halfDone(), f = whole;
+  EXPECT_TRUE(start(f));
+  EXPECT_EQ(f.page(STORE), data(9));
+  f = whole; f.mem[100] ^= 1;          // the spare page
+  EXPECT_FALSE(start(f));
+  f = whole; f.mem[LOG + 5] ^= 0x10;   // the page's address in the note: now the next page
+  EXPECT_FALSE(start(f));
+  EXPECT_EQ(f.page(STORE + PG), std::vector<uint8_t>(PG, 0xFF));
+}
+
+// A note names its place. One copied to another row, as old program code there could be, is not followed.
+TEST(FlashJournal, ANoteInTheWrongRowIsNotFollowed) {
+  FakeFlash f = halfDone();
+  memcpy(&f.mem[LOG + FLASH_JOURNAL_NOTE], &f.mem[LOG], FLASH_JOURNAL_NOTE);
+  memcpy(&f.mem[PG], &f.mem[0], PG);
+  EXPECT_FALSE(start(f));
+}
+
+// The spare page stored a wrong bit and the power goes while the page itself is written: a note would
+// point to bad data, so none is made, and an older note is left as it is.
+TEST(FlashJournal, NoNoteForASparePageThatIsWrong) {
+  FakeFlash f; FlashJournal j(f, BASE, STORE, STORE_END);
+  f.dead = BASE;
+  EXPECT_TRUE(j.save(STORE, data(3).data()));
+  for (uint32_t i = 0; i < PG; i++) ASSERT_EQ(f.mem[LOG + i], 0xFF) << i;
+}
+
+int main(int argc, char** argv) {
+  ::testing::InitGoogleTest(&argc, argv);
+  return RUN_ALL_TESTS();
+}

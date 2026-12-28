@@ -1,0 +1,123 @@
+#pragma once
+#include <stddef.h>
+#include <stdint.h>
+#include <string.h>
+
+// A flash page that is rewritten survives a power cut (lou-25, NRF-STORE-1).
+//
+// The nRF52 core keeps its file system in 128-byte blocks, but flash is erased 4 KB at a time: to
+// change one block it erases the page and writes it all back. Both copies of the file system's root
+// lie in the first page, so a power cut in between left a storage that did not open, and the core
+// then erases all of it, the radio's key included.
+//
+// Here the new page is first written to a spare place and noted in a log. Only then is the page
+// itself erased and written, and the note crossed out. A note that is not crossed out at the next
+// start means that the page may be half done: it is written again from the spare place.
+//
+// Five pages: four spare places used in turn, to spread the wear, and the log with 128 notes. A note
+// is mark and place, page, CRC of the data, CRC of the note, and the two words that cross it out. No
+// word is written twice between two erases.
+//
+// Pure; pinned by test/test_flash_journal. The nRF52 side is FlashJournalNrf52.cpp.
+
+#define FLASH_JOURNAL_PAGE    4096u
+#define FLASH_JOURNAL_PLACES  4u
+#define FLASH_JOURNAL_SIZE    ((FLASH_JOURNAL_PLACES + 1u) * FLASH_JOURNAL_PAGE)
+#define FLASH_JOURNAL_NOTE    32u
+#define FLASH_JOURNAL_NOTES   (FLASH_JOURNAL_PAGE / FLASH_JOURNAL_NOTE)
+#define FLASH_JOURNAL_MARK    0x4C4A5200u   // "LJR" and the place in the lowest byte
+
+// The flash below. `write` takes whole words; both say whether the flash reported success.
+struct FlashJournalIo {
+  virtual bool erase(uint32_t page) = 0;
+  virtual bool write(uint32_t addr, const void* src, uint32_t len) = 0;
+  virtual void read(void* dst, uint32_t addr, uint32_t len) = 0;
+};
+
+class FlashJournal {
+  FlashJournalIo& _io;
+  uint32_t _base, _first, _end;   // the five pages; the pages looked after are [_first, _end)
+
+  static uint32_t crc(const void* data, uint32_t len, uint32_t c = 0xFFFFFFFFu) {
+    const uint8_t* p = (const uint8_t*)data;
+    while (len--) {
+      c ^= *p++;
+      for (int i = 0; i < 8; i++) c = (c >> 1) ^ (0xEDB88320u & (0u - (c & 1u)));
+    }
+    return c;
+  }
+  uint32_t place(uint32_t note) const { return _base + (note % FLASH_JOURNAL_PLACES) * FLASH_JOURNAL_PAGE; }
+  uint32_t noteAt(uint32_t note) const {
+    return _base + FLASH_JOURNAL_PLACES * FLASH_JOURNAL_PAGE + note * FLASH_JOURNAL_NOTE;
+  }
+  bool same(uint32_t addr, const uint8_t* data) {
+    uint32_t w[16];
+    for (uint32_t i = 0; i < FLASH_JOURNAL_PAGE; i += sizeof(w)) {
+      _io.read(w, addr + i, sizeof(w));
+      if (memcmp(w, data + i, sizeof(w)) != 0) return false;
+    }
+    return true;
+  }
+  // The first note after the last one that holds anything, whole or torn.
+  uint32_t nextNote() {
+    uint32_t w[FLASH_JOURNAL_NOTE / 4];
+    for (uint32_t n = FLASH_JOURNAL_NOTES; n > 0; n--) {
+      _io.read(w, noteAt(n - 1), sizeof(w));
+      for (uint32_t i = 0; i < FLASH_JOURNAL_NOTE / 4; i++) if (w[i] != 0xFFFFFFFFu) return n;
+    }
+    return 0;
+  }
+  bool rewrite(uint32_t page, const uint8_t* data) {
+    for (int i = 0; i < 2; i++) {
+      if (_io.erase(page) && _io.write(page, data, FLASH_JOURNAL_PAGE) && same(page, data)) return true;
+    }
+    return false;
+  }
+  void crossOut(uint32_t note) {
+    const uint32_t done[2] = { 0, 0 };   // two words: the core writes in halves of whole words
+    _io.write(noteAt(note) + 16, done, sizeof(done));
+  }
+
+public:
+  FlashJournal(FlashJournalIo& io, uint32_t base, uint32_t first, uint32_t end)
+    : _io(io), _base(base), _first(first), _end(end) {}
+
+  bool looksAfter(uint32_t page) const { return page >= _first && page < _end; }
+
+  // Write a page so that a cut at any point leaves it old or new. False: the page is not right, and
+  // the note stays, so the next start tries again. Without a usable spare place it is written as before.
+  bool save(uint32_t page, const uint8_t* data) {
+    uint32_t n = nextNote();
+    bool noted = true;
+    if (n >= FLASH_JOURNAL_NOTES) {
+      noted = _io.erase(noteAt(0));
+      n = 0;
+    }
+    if (noted) noted = _io.erase(place(n)) && _io.write(place(n), data, FLASH_JOURNAL_PAGE) && same(place(n), data);
+    if (noted) {
+      uint32_t w[4] = { FLASH_JOURNAL_MARK | (n % FLASH_JOURNAL_PLACES), page, crc(data, FLASH_JOURNAL_PAGE), 0 };
+      w[3] = crc(w, 12);
+      noted = _io.write(noteAt(n), w, sizeof(w));
+    }
+    if (!rewrite(page, data)) return false;
+    if (noted) crossOut(n);
+    return true;
+  }
+
+  // At the start, before the file system is opened. `buf` holds one page. True: a page was put back.
+  bool recover(uint8_t* buf) {
+    uint32_t n = nextNote();
+    if (n == 0) return false;
+    n--;
+    uint32_t w[5];
+    _io.read(w, noteAt(n), sizeof(w));
+    if (w[4] != 0xFFFFFFFFu || w[3] != crc(w, 12)) return false;
+    if (w[0] != (FLASH_JOURNAL_MARK | (n % FLASH_JOURNAL_PLACES))) return false;
+    if (!looksAfter(w[1]) || w[1] % FLASH_JOURNAL_PAGE != 0) return false;
+    _io.read(buf, place(n), FLASH_JOURNAL_PAGE);
+    if (crc(buf, FLASH_JOURNAL_PAGE) != w[2]) return false;
+    if (!same(w[1], buf) && !rewrite(w[1], buf)) return false;
+    crossOut(n);
+    return true;
+  }
+};
