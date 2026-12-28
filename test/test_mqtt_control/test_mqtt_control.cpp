@@ -1162,6 +1162,11 @@ TEST(Denylist, TheAdmittedBareCommandsAndNothingUnlisted) {
   EXPECT_TRUE(allowed("clear stats"));
   EXPECT_FALSE(allowed("clear"));
   EXPECT_TRUE(allowed("gps on"));
+  // The owner may read the GPS position with a signed command (operator 2026-12-28); the configured one stays refused.
+  EXPECT_TRUE(allowed("gps fix"));
+  EXPECT_TRUE(allowed("gps nav"));
+  EXPECT_FALSE(allowed("get lat"));
+  EXPECT_FALSE(allowed("get lon"));
   EXPECT_TRUE(allowed("powersaving off"));
   EXPECT_TRUE(allowed("sensor get gps"));
   EXPECT_FALSE(allowed("neighborsx"));
