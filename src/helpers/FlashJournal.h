@@ -15,8 +15,11 @@
 // start means that the page may be half done: it is written again from the spare place.
 //
 // Five pages: four spare places used in turn, to spread the wear, and the log with 128 notes. A note
-// is mark and place, page, CRC of the data, CRC of the note, and the two words that cross it out. No
-// word is written twice between two erases.
+// is mark and place, page, CRC of the data, CRC of the note, and the two words that cross it out. Each
+// word is written once between two erases, but for a repeat after a failure or a cut.
+//
+// Older firmware does not read the log. After a power cut, firmware with the journal must start once
+// before older firmware is flashed: else a later return to the journal puts an old page back.
 //
 // Pure; pinned by test/test_flash_journal. The nRF52 side is FlashJournalNrf52.cpp.
 
@@ -85,7 +88,8 @@ public:
   bool looksAfter(uint32_t page) const { return page >= _first && page < _end; }
 
   // Write a page so that a cut at any point leaves it old or new. False: the page is not right, and
-  // the note stays, so the next start tries again. Without a usable spare place it is written as before.
+  // the note stays, and a start before the next save tries again. Without a usable spare place the page is
+  // written as before, without protection.
   bool save(uint32_t page, const uint8_t* data) {
     uint32_t n = nextNote();
     bool noted = true;
@@ -100,7 +104,14 @@ public:
       noted = _io.write(noteAt(n), w, sizeof(w));
     }
     if (!rewrite(page, data)) return false;
-    if (noted) crossOut(n);
+    if (noted) {
+      crossOut(n);
+    } else if ((n = nextNote()) > 0) {
+      // Without a note of its own, an older one for this page that is still open must not come back.
+      uint32_t of;
+      _io.read(&of, noteAt(n - 1) + 4, sizeof(of));
+      if (of == page) crossOut(n - 1);
+    }
     return true;
   }
 
@@ -116,7 +127,7 @@ public:
     if (!looksAfter(w[1]) || w[1] % FLASH_JOURNAL_PAGE != 0) return false;
     _io.read(buf, place(n), FLASH_JOURNAL_PAGE);
     if (crc(buf, FLASH_JOURNAL_PAGE) != w[2]) return false;
-    if (!same(w[1], buf) && !rewrite(w[1], buf)) return false;
+    if (!rewrite(w[1], buf)) return false;   // also when it reads right: the last words may be weak
     crossOut(n);
     return true;
   }

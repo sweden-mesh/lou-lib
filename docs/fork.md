@@ -207,10 +207,17 @@ From lou-25 the nRF52840 images write each page of that storage to a spare place
 log (`src/helpers/FlashJournal.h`). A page that was not finished is put back at the next start, before
 the storage is opened. The spare place is the 20 KB below 0xD4000, at the end of the program's own area.
 An image that reaches into it does without. The base's `platformio.ini` turns it on with
-`LOU_FLASH_JOURNAL` and three `--wrap` lines in `[nrf52_base]`.
+`LOU_FLASH_JOURNAL` and four `--wrap` lines in `[nrf52_base]`.
 
 - A save takes about twice as long, because each page is written twice.
-- The contacts' own file system (from 0xD4000, or on a separate chip) is not covered.
+- The second file system, with contacts, channels and the channels' keys (from 0xD4000, or on a separate
+  chip), is not covered.
+- If the flash refuses to store the spare copy or its note (worn out, after the core's 20 tries), that one save
+  goes through without protection.
+- After a power cut, let this firmware start once before you flash an older one. The older one does not
+  read the log, and if you later go back to lou-25 it would put an old page back.
+- Both file systems share one page buffer in the core. A lock now keeps two tasks from changing it at
+  the same time, a fault the core has by itself.
 - Worn flash is not covered: a storage that does not open for another reason is still erased.
 
 ## Where the features attach

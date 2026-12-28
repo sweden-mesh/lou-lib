@@ -1,6 +1,7 @@
 // Puts FlashJournal.h under the nRF52 core's page cache (lou-25, NRF-STORE-1). The base's
-// platformio.ini defines LOU_FLASH_JOURNAL and has the linker send these three calls here:
-//   -Wl,--wrap=flash_cache_write -Wl,--wrap=flash_cache_flush -Wl,--wrap=_ZN18InternalFileSystem5beginEv
+// platformio.ini defines LOU_FLASH_JOURNAL and has the linker send these calls here:
+//   -Wl,--wrap=flash_cache_write -Wl,--wrap=flash_cache_flush -Wl,--wrap=flash_cache_read
+//   -Wl,--wrap=_ZN18InternalFileSystem5beginEv
 #if defined(NRF52840_XXAA) && defined(LOU_FLASH_JOURNAL)
 
 #include <Arduino.h>
@@ -17,6 +18,7 @@
 extern "C" {
 extern uint32_t __etext, __data_start__, __data_end__;   // the core's linker script
 void __real_flash_cache_flush(flash_cache_t* fc);
+int __real_flash_cache_read(flash_cache_t* fc, void* dst, uint32_t addr, uint32_t count);
 }
 bool realBegin(InternalFileSystem* fs) asm("__real__ZN18InternalFileSystem5beginEv");
 bool wrapBegin(InternalFileSystem* fs) asm("__wrap__ZN18InternalFileSystem5beginEv");
@@ -37,7 +39,26 @@ static bool roomForJournal() {
   return end <= JOURNAL_AT;
 }
 
+// The core has one page buffer for both file systems, and each of them has its own lock. While one task
+// waits for an erase, another (Bluetooth saving a pairing, the loop saving contacts) could change the
+// buffer under it. One lock around every use of the buffer; the same task may take it again.
+struct CacheLock {
+  static SemaphoreHandle_t handle() {
+    static StaticSemaphore_t room;
+    static SemaphoreHandle_t h = xSemaphoreCreateRecursiveMutexStatic(&room);
+    return h;
+  }
+  CacheLock() { xSemaphoreTakeRecursive(handle(), portMAX_DELAY); }
+  ~CacheLock() { xSemaphoreGiveRecursive(handle()); }
+};
+
+extern "C" int __wrap_flash_cache_read(flash_cache_t* fc, void* dst, uint32_t addr, uint32_t count) {
+  CacheLock lock;
+  return __real_flash_cache_read(fc, dst, addr, count);
+}
+
 extern "C" void __wrap_flash_cache_flush(flash_cache_t* fc) {
+  CacheLock lock;
   s_cache = fc;
   if (fc->cache_addr == FLASH_CACHE_INVALID_ADDR) return;
   if (!s_journal.looksAfter(fc->cache_addr) || !roomForJournal()) {
@@ -54,6 +75,7 @@ extern "C" void __wrap_flash_cache_flush(flash_cache_t* fc) {
 
 // The core's own loop; there it calls the flush in its own file, which the linker can't redirect.
 extern "C" int __wrap_flash_cache_write(flash_cache_t* fc, uint32_t dst, void const* src, uint32_t len) {
+  CacheLock lock;
   const uint8_t* from = (const uint8_t*)src;
   uint32_t left = len;
   while (left) {

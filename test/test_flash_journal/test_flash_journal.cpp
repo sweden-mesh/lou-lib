@@ -6,12 +6,15 @@
 
 static const uint32_t PG = FLASH_JOURNAL_PAGE, BASE = 0xCF000, STORE = BASE + FLASH_JOURNAL_SIZE, STORE_END = STORE + 2 * PG;
 
+static const uint32_t LOG_PAGE = FLASH_JOURNAL_PLACES * PG;
 struct Cut {};
 struct FakeFlash : FlashJournalIo {
   std::vector<uint8_t> mem = std::vector<uint8_t>(STORE_END - BASE, 0xFF);
   std::vector<int> wear = std::vector<int>((STORE_END - BASE) / PG, 0);
   int ops = 0, cut_at = 0, part = 0;   // part: 0 not begun, 1 half done, 2 done, then the power goes
-  int refuse = 0;                      // the operation that reports failure and does nothing
+  int refuse = 0, refuse2 = 0;         // the operations that report failure and do nothing
+  int refuse_to = 0;                   // with it: every operation from refuse to refuse_to
+  int lost = 0;                        // the write that reports success and stores nothing
   uint32_t dead = 0;                   // a page whose writes report success and store wrong bits
   bool rewrites_word = false;
   unsigned seed = 7;
@@ -20,7 +23,7 @@ struct FakeFlash : FlashJournalIo {
   bool erase(uint32_t p) override {
     EXPECT_EQ(p % PG, 0u);
     bool cut = ++ops == cut_at;
-    if (ops == refuse) return false;
+    if (ops == refuse || ops == refuse2 || (ops > refuse && ops <= refuse_to)) return false;
     if (!cut || part) {
       wear[(p - BASE) / PG]++;
       for (uint32_t i = 0; i < PG; i++) mem[p - BASE + i] |= cut && part == 1 ? (rnd() & rnd()) : 0xFF;
@@ -33,7 +36,8 @@ struct FakeFlash : FlashJournalIo {
     EXPECT_EQ(a % 4, 0u); EXPECT_EQ(n % 8, 0u);
     const uint8_t* s = (const uint8_t*)src;
     bool cut = ++ops == cut_at;
-    if (ops == refuse) return false;
+    if (ops == refuse || ops == refuse2 || (ops > refuse && ops <= refuse_to)) return false;
+    if (ops == lost) return true;
     uint32_t len = !cut ? n : part == 0 ? 0 : part == 1 ? n / 8 * 4 : n;
     for (uint32_t i = 0; i < len; i++) {
       if (mem[a - BASE + i] != 0xFF && s[i] != 0xFF) rewrites_word = true;
@@ -128,6 +132,64 @@ TEST(FlashJournal, OneRefusedOperationDoesNotStopASave) {
     start(f);
     EXPECT_EQ(f.page(STORE), data(77)) << n;
   }
+}
+
+// One save's cross-out is refused, and in the next save something else: the older page never comes back.
+TEST(FlashJournal, TwoRefusedOperationsDoNotBringAnOldPageBack) {
+  for (int before : { 2, 126, 127, 128 }) for (int a = 1; a <= 14; a++) for (int b = a + 1; b <= 14; b++) {
+    FakeFlash f; FlashJournal j(f, BASE, STORE, STORE_END);
+    for (int i = 0; i < before; i++) ASSERT_TRUE(j.save(STORE, data(i).data()));
+    f.ops = 0; f.refuse = a; f.refuse2 = b;
+    bool first = j.save(STORE, data(70).data()), second = j.save(STORE, data(77).data());
+    f.refuse = f.refuse2 = 0;
+    start(f);
+    if (second) EXPECT_EQ(f.page(STORE), data(77)) << before << ": " << a << " and " << b;
+    (void)first;
+  }
+}
+
+// The log page is worn and stores the note wrong: the save goes through, and nothing is put back from it.
+TEST(FlashJournal, AWornLogDoesNotStopASave) {
+  FakeFlash f; FlashJournal j(f, BASE, STORE, STORE_END);
+  f.dead = BASE + LOG_PAGE;
+  EXPECT_TRUE(j.save(STORE, data(3).data()));
+  EXPECT_EQ(f.page(STORE), data(3));
+  EXPECT_FALSE(start(f));
+}
+
+// Page A could not be written, and its note stays open. Page B is then saved without a note of its own:
+// that must not close A's note, or the next start leaves A broken.
+TEST(FlashJournal, AnotherPagesOpenNoteIsLeftAlone) {
+  FakeFlash f; FlashJournal j(f, BASE, STORE, STORE_END);
+  f.refuse = 5; f.refuse_to = 7;   // A: written page refused, erase refused; B: spare page's erase refused
+  EXPECT_FALSE(j.save(STORE, data(1).data()));
+  EXPECT_TRUE(j.save(STORE + PG, data(2).data()));
+  EXPECT_TRUE(start(f));
+  EXPECT_EQ(f.page(STORE), data(1));
+  EXPECT_EQ(f.page(STORE + PG), data(2));
+}
+
+// A save is six operations: spare page erased and written, note, page erased and written, crossed out.
+// The first save is not crossed out, and the second one's note is reported as written but is not there.
+TEST(FlashJournal, ANoteThatWasNeverStoredDoesNotLeaveTheOldOneOpen) {
+  FakeFlash f; FlashJournal j(f, BASE, STORE, STORE_END);
+  f.refuse = 6; f.lost = 9;
+  EXPECT_TRUE(j.save(STORE, data(1).data()));
+  EXPECT_TRUE(j.save(STORE, data(2).data()));
+  start(f);
+  EXPECT_EQ(f.page(STORE), data(2));
+}
+
+// The page reads right but its last words may be weak: with an open note it is written again.
+TEST(FlashJournal, AnOpenNoteAlwaysWritesThePageAgain) {
+  FakeFlash f; FlashJournal j(f, BASE, STORE, STORE_END);
+  f.cut_at = 5; f.part = 2;   // the page is written, the note not crossed out
+  EXPECT_THROW(j.save(STORE, data(3).data()), Cut);
+  f.cut_at = 0;
+  const int before = f.wear[5];
+  EXPECT_TRUE(start(f));
+  EXPECT_EQ(f.wear[5], before + 1);
+  EXPECT_EQ(f.page(STORE), data(3));
 }
 
 TEST(FlashJournal, APageThatDoesNotTakeTheDataIsTriedAgainAtTheNextStart) {
