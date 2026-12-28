@@ -213,6 +213,8 @@ An image that reaches into it does without. The base's `platformio.ini` turns it
   flash that the bootloader shows as `CURRENT.UF2`, and would otherwise give the private key to whoever
   gets that file. The file still shows the rest of that area. On boards without a separate flash chip the
   contacts, the channels and the channels' keys are among it, as in stock MeshCore: do not share it.
+- From lou-26 a companion looks for its own private key in the contacts' storage at each start and writes zeros over it
+  (`src/helpers/OldKeyCopy.h`). An early firmware kept the key there, and a removed file's bytes stay in the flash.
 - A save takes about twice as long, because each page is written twice.
 - The second file system, with contacts, channels and the channels' keys (from 0xD4000, or on a separate
   chip), is not covered.
