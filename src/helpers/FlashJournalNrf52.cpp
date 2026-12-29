@@ -18,6 +18,9 @@
 #define STORE_END    0xF4000u
 #define EXTRA_FS     0xD4000u   // where the contacts' file system starts on boards that have one
 #define JOURNAL_AT   (EXTRA_FS - FLASH_JOURNAL_SIZE)
+// The contacts' own spare pages (lou-26, NRF-STORE-8), below the second copy of the key at 0xCD000. They are written with every
+// advert heard, so they wear out first, and must not take the key's protection with them.
+#define CONTACTS_JOURNAL_AT  (0xCD000u - FLASH_JOURNAL_SIZE)
 
 extern "C" {
 extern uint32_t __etext, __data_start__, __data_end__;   // the core's linker script
@@ -49,11 +52,21 @@ struct Nrf52Io : FlashJournalIo {
 };
 static Nrf52Io s_io;
 static FlashJournal s_journal(s_io, JOURNAL_AT, STORE_FIRST, STORE_END);
+#ifdef EXTRAFS
+static FlashJournal s_contacts(s_io, CONTACTS_JOURNAL_AT, EXTRA_FS, STORE_FIRST);
+#endif
 
 // The spare pages lie in the program's own area. An image that reaches them does without.
-static bool roomForJournal() {
+static bool roomForJournal(uint32_t at = JOURNAL_AT) {
   uint32_t end = (uint32_t)&__etext + ((uint32_t)&__data_end__ - (uint32_t)&__data_start__);
-  return end <= JOURNAL_AT;
+  return end <= at;
+}
+static FlashJournal* journalFor(uint32_t page) {
+  if (s_journal.looksAfter(page) && roomForJournal()) return &s_journal;
+#ifdef EXTRAFS
+  if (s_contacts.looksAfter(page) && roomForJournal(CONTACTS_JOURNAL_AT)) return &s_contacts;
+#endif
+  return NULL;
 }
 
 // The core has one page buffer for both file systems, and each of them has its own lock. While one task
@@ -78,13 +91,14 @@ extern "C" void __wrap_flash_cache_flush(flash_cache_t* fc) {
   CacheLock lock;
   s_cache = fc;
   if (fc->cache_addr == FLASH_CACHE_INVALID_ADDR) return;
-  if (!s_journal.looksAfter(fc->cache_addr) || !roomForJournal()) {
+  FlashJournal* journal = journalFor(fc->cache_addr);
+  if (!journal) {
     __real_flash_cache_flush(fc);
     return;
   }
   if (!fc->verify(fc->cache_addr, fc->cache_buf, FLASH_CACHE_SIZE)) {
     ledOn(LED_BUILTIN);
-    s_journal.save(fc->cache_addr, fc->cache_buf);
+    journal->save(fc->cache_addr, fc->cache_buf);
     ledOff(LED_BUILTIN);
   }
   fc->cache_addr = FLASH_CACHE_INVALID_ADDR;
@@ -123,6 +137,9 @@ bool wrapBegin(InternalFileSystem* fs) {
     looked = true;
     flash_nrf5x_flush();   // nothing to write yet: hands us the core's cache, whose buffer is free
     if (s_cache && roomForJournal()) s_journal.recover(s_cache->cache_buf);
+#ifdef EXTRAFS   // here too, and not when that storage opens: both are whole before either is read
+    if (s_cache && roomForJournal(CONTACTS_JOURNAL_AT)) s_contacts.recover(s_cache->cache_buf);
+#endif
   }
   return beginWithCopy(fs);
 }
