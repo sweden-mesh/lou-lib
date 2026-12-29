@@ -23,9 +23,9 @@
 // advert with an odd timestamp under MESH_CLOCK_NTP_LABEL instead (meshClockNtpAdvert). Feat2 is
 // not free for it: auto-scope's fingerprint is there, and companions read it. A node ahead of
 // that advert by more than MESH_CLOCK_BACK_SECS takes its time, at most once in
-// MESH_CLOCK_BACK_WINDOW_MS, and from lou-26 only when the tagged advert before it shows that the
-// time runs (meshClockRuns): an old advert, shared by a companion or recorded and sent again, has
-// the tag as well. Images before lou-24 read the second tag as no tag: they still take
+// MESH_CLOCK_BACK_WINDOW_MS. From lou-26 an advert with that tag counts only when it is not older
+// than the newest one heard since the start (meshClockIsLive): an old advert, shared by a companion
+// or recorded and sent again, has the tag as well. Images before lou-24 read the second tag as no tag: they still take
 // time from the even half of those adverts, and as they never make the second tag, nothing they
 // send can set a clock back.
 //
@@ -37,6 +37,7 @@
 #define MESH_CLOCK_STEP_SECS   120
 #define MESH_CLOCK_BACK_SECS   600
 #define MESH_CLOCK_FORWARD_SECS  600
+#define MESH_CLOCK_LIVE_SECS   600
 #define MESH_CLOCK_BACK_WINDOW_MS  (60UL * 60UL * 1000UL)
 
 #define MESH_CLOCK_TAG_INPUT   (sizeof(MESH_CLOCK_LABEL) - 1 + 32 + 32 + 4)
@@ -112,22 +113,17 @@ static inline bool meshClockBackDue(const MeshClockBack* back, uint32_t now_ms) 
   return !back->done || now_ms - back->at_ms >= MESH_CLOCK_BACK_WINDOW_MS;
 }
 
-// The last time-server time that would have set the clock back, owned by the caller.
-struct MeshClockSeen {
+// The newest time-server time heard since the start, owned by the caller.
+struct MeshClockLive {
   uint32_t time;
   uint32_t at_ms;
 };
 
-// Whether `time`, heard now, is as much later than the one before it as the time that passed. The
-// same old advert heard again is not, nor another old one. Keeps `time` for the next.
-static inline bool meshClockRuns(MeshClockSeen* seen, uint32_t time, uint32_t now_ms) {
-  const uint32_t passed = (now_ms - seen->at_ms) / 1000;
-  const bool runs = time > seen->time &&
-                    time <= seen->time + passed + MESH_CLOCK_STEP_SECS &&
-                    time + MESH_CLOCK_STEP_SECS >= seen->time + passed;
-  seen->time = time;
-  seen->at_ms = now_ms;
-  return runs;
+// Whether a time-server time heard now is no older than that one with the time that passed since,
+// less ten minutes for its way here and a 64th for an uptime counter that runs fast. The first counts.
+static inline bool meshClockIsLive(const MeshClockLive* live, uint32_t time, uint32_t now_ms) {
+  const uint32_t passed = (now_ms - live->at_ms) / 1000;
+  return live->time == 0 || time + MESH_CLOCK_LIVE_SECS + passed / 64 >= live->time + passed;
 }
 
 static inline void meshClockBackTaken(MeshClockBack* back, uint32_t now_ms) {
