@@ -104,7 +104,8 @@ ota switch full   -> Switching to full: rebooting into update mode (~1 min offli
 ```
 
 - It takes the other image from the node's own channel (`ota branch`), by that image's own signed
-  manifest. The same release is enough, and an older one is refused. The mirror is not asked.
+  manifest. The same release is enough, and one with a lower lou number is refused. Two builds of the same
+  lou number are not put in order, as in an ordinary update. The mirror is not asked.
 - It works on the serial console and from a mesh admin login. A signed remote command can't do
   it: `base` has no remote control, so the node could not be called back.
 - Settings are kept. On the way to `full`, auto-reply and remote control start switched off, as

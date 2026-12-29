@@ -2,6 +2,9 @@
 // that starts it, its deadline and the result it leaves for the owner. main() is
 // test_ota_auto.cpp's.
 #include <gtest/gtest.h>
+#include <fstream>
+#include <sstream>
+#include <string>
 #include "helpers/OtaUpdateMode.h"
 
 TEST(OtaUpdateMode, NoManifestFetchBesideTwoSessionsWithoutPsram) {
@@ -310,3 +313,19 @@ TEST(OtaUpdateMode, OnlyACrashResetCountsAsAnUpdateModeCrash) {
   EXPECT_FALSE(otaUmTriggerCrashed(&g, true, &crashed));    // after a power cut
 }
 
+// While the last packets go out before the restart, the mesh is still answered. If the timer were
+// cleared first, an `ota update` arriving then would look like the only one, and undo the switch.
+// Read from the source, since the loop does not compile on the host. The core base has no such block.
+TEST(OtaSwitch, TheRestartIsPendingUntilTheLastPacketIsSent) {
+  std::ifstream in("examples/simple_repeater/MyMesh.cpp");
+  std::stringstream all;
+  all << in.rdbuf();
+  const std::string code = all.str();
+  const size_t start = code.find("if (_ota_update_at && millisHasNowPassed(_ota_update_at))");
+  if (start == std::string::npos) GTEST_SKIP() << "no update mode in this base";
+  const size_t drain = code.find("drainOutbound(", start), cleared = code.find("_ota_update_at = 0;", start),
+               restart = code.find("otaRebootIntoUpdateMode(", start);
+  ASSERT_NE(std::string::npos, restart);
+  EXPECT_LT(drain, cleared);
+  EXPECT_LT(cleared, restart);
+}
