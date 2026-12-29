@@ -2,7 +2,7 @@
 # Does build-matrix.sh still plan the builds it planned? Its dry run for this branch's base
 # -- every board and combination, with the flags, version and OTA variant each would be
 # given -- against test/data/build-matrix-<base>.txt. Exit 1 with the difference. Then the
-# Actions plan of both bases' expected files (tools/ci-plan.sh): at most 256 jobs, and
+# Actions plan of each base's expected file (tools/ci-plan.sh): at most 256 jobs each, and
 # every board and combination built by exactly one of them; and a named board planned only in
 # the base that has it. Runs on the base LOU_BASE names, else the current directory.
 #
@@ -42,7 +42,10 @@ OBS_PLAN=test/data/build-matrix-observer.txt CORE_PLAN=test/data/build-matrix-co
 # plans no companion jobs, and the checks of them are left out.
 COMP_PLAN=()
 [ -f "$COMPANION" ] && COMP_PLAN=("$COMPANION")
-bash "$TOOLS/ci-plan.sh" --from "$OBS_PLAN" "$CORE_PLAN" "${COMP_PLAN[@]}" | python3 -c '
+# Each base has its own repository, and its run builds that base only (fork-matrix.yml): the
+# Observer's list, or core's with the companions. The limit of 256 jobs holds per run.
+one_run() {
+  bash "$TOOLS/ci-plan.sh" --from "$@" | python3 -c '
 import json, sys
 want = sorted((b, *l.split()[:2]) for b, f in zip(("observer", "core", "companion"), sys.argv[1:])
               for l in open(f) if l.strip())
@@ -51,7 +54,10 @@ got = sorted((j["base"], j["env"], c) for j in jobs for c in j["combo"].split())
 if got != want:
     sys.exit("the Actions plan does not build every board and combination exactly once")
 print(f"the Actions plan builds all {len(got)} images in {len(jobs)} jobs")
-' "$OBS_PLAN" "$CORE_PLAN" "${COMP_PLAN[@]}"
+' "$@"
+}
+one_run "$OBS_PLAN" /dev/null
+one_run /dev/null "$CORE_PLAN" "${COMP_PLAN[@]}"
 # A trial naming one board of each base: each base plans only its own, and says what it skipped.
 skipped=$(BOARDS="Heltec_v3_repeater_observer_mqtt RAK_4631_repeater" \
   bash "$TOOLS/ci-plan.sh" --from "$OBS_PLAN" "$CORE_PLAN" 2>&1 >/dev/null)

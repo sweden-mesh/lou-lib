@@ -124,7 +124,7 @@ and features. An Observer `arrc` image also gets two alias manifests, `<env>-ar.
 The whole matrix runs in GitHub Actions, each base's `.github/workflows/fork-matrix.yml`, started by hand
 with the base's ref and the revision: the host suites per combination, then one job per Observer
 image and one per core board building its combinations in turn (126 jobs, 311 images at
-lou-21: 33 Observer and 278 core; GitHub allows 256 jobs in a matrix, `tools/ci-plan.sh`),
+lou-21: 33 Observer and 278 core; GitHub allows 256 jobs in a matrix, and each base has its own run, `tools/ci-plan.sh`),
 then one artifact, `candidate-<revision>`, with every image, every Observer image's unsigned
 manifest and its two aliases, and `SHA256SUMS`. It signs nothing and publishes nothing; the
 release step on the release host does both. Every pull request into a base's `main` and every
