@@ -93,7 +93,7 @@ publish carries: `<mcu>-v1.18.0-lou-<nn>-<features>-<hash>`, for example
 `lou-<nn>` continues the `ar-<nn>` counter of the releases before the split.
 
 A combination is named by its codes run together in that fixed order: `as`, `ar`, `rc`, `asar`,
-`asrc`, `arrc`, `asarrc`. `rc` without the Observer's MQTT bridge is mesh
+`asrc`, `arrc`, `asarrc`; `base` has none of the three (from lou-25). `rc` without the Observer's MQTT bridge is mesh
 only: signed commands over the mesh road and nothing else (`FORK_UPLINK`,
 [mqtt-control.md](mqtt-control.md), "Mesh only").
 
@@ -106,7 +106,7 @@ that has none of its features.
 The switches are passed by the build script, never written into a variant's
 `platformio.ini`, so every board builds every combination unchanged.
 `tools/build-matrix.sh`, run in a base through its `tools/lou-tool.sh`, builds what that base
-releases (`asarrc` and `base` for the 33 Observer boards in MeshCore-lou-observer and MeshCore-lou-gdpr,
+releases (`asarrc` and `base` for every Observer board in MeshCore-lou-observer and MeshCore-lou-gdpr,
 both × `scripts/boards-core.txt` in MeshCore-lou-core, with the combinations of `tools/board-images.txt`
 for the boards in it),
 or the combinations and boards named with `-c` and `-b`:
@@ -159,8 +159,9 @@ reads nor writes it:
 
 A node flashed from one combination to another therefore keeps every setting of a feature
 it loses, and finds them again when it gets the feature back. There is one exception: an
-Observer node that takes the full image over the air from `ar` or `rc` finds the feature it
-lacked switched off at the first start, once. Only "on" is changed; the rest of the file
+Observer node that takes the full image over Wi-Fi from `ar`, `rc` or `base` finds auto-reply and
+remote command, where it lacked them, switched off at the first start, once. Auto-scope, and every
+feature after a flash over a cable, comes back as it was last saved. Only "on" is changed; the rest of the file
 stays, the command key included ([ota.md](ota.md), `src/helpers/ForkArrival.h`).
 
 ### A power cut during a save

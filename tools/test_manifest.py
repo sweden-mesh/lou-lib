@@ -190,12 +190,52 @@ class Lou22(Case):
 
     def test_an_alias_of_asarrc_for_itself_or_another_combination_is_refused(self):
         _, full = self.unsigned("asarrc")
-        for features in ("asarrc", "as", "asar", "asrc"):
+        for features in ("asarrc", "as", "asar", "asrc", "base"):
             self.assertNotEqual(run("alias", full, features, self.path("x.json"), ok=False).returncode, 0)
         self.assertIsNotNone(manifest.check_names(f"{ENV}-arrc", "arrc", "esp32s3-v1.18.0-lou-22-asarrc-1a2b3c4d",
                                                   f"{ENV}-arrc"))
         self.assertIsNone(manifest.check_names(f"{ENV}-arrc", "arrc", "esp32s3-v1.18.0-lou-22-asarrc-1a2b3c4d",
                                                f"{ENV}-asarrc"))
+
+    def test_a_base_image_is_an_alias_of_nothing_and_has_none(self):
+        # the letters of 'base' are no features: it is offered to base nodes and to no other
+        _, base = self.unsigned("base")
+        for features in ("ar", "rc", "arrc", "asarrc", "base"):
+            self.assertNotEqual(run("alias", base, features, self.path("x.json"), ok=False).returncode, 0)
+        for older in manifest.ALIASES_OF.values():
+            self.assertNotIn("base", older)
+        self.assertIsNotNone(manifest.check_names(f"{ENV}-base", "base", "esp32s3-v1.19.0-lou-25-asarrc-1a2b3c4d",
+                                                  f"{ENV}-asarrc"))
+
+    def candidate_with(self, name, images):
+        cand = self.path(name)
+        os.mkdir(cand)
+        for env, combos in images.items():
+            for features in combos:
+                if not env.endswith("_observer_mqtt"):
+                    self.image(features, env, cand)      # a core image has no manifest
+                    continue
+                _, m = self.unsigned(features, env=env, where=cand)
+                if features == "asarrc":
+                    for old in ("ar", "rc", "arrc"):
+                        run("alias", m, old, os.path.join(cand, f"{env}-{old}.unsigned.json"))
+        r = run("candidate", cand, ok=False)
+        return r.returncode, r.stdout.strip()
+
+    def test_every_observer_board_has_the_same_images_or_the_candidate_is_refused(self):
+        a, b, both = "A_repeater_observer_mqtt", "B_repeater_observer_mqtt", ("base", "asarrc")
+        self.assertEqual(self.candidate_with("both", {a: both, b: both}), (0, ""))
+        self.assertEqual(self.candidate_with("without", {a: ("asarrc",), b: ("asarrc",)}), (0, ""))   # before lou-25
+        for i, (images, missing) in enumerate([
+                ({a: both, b: ("asarrc",)}, f"{b}: no base image"),
+                ({a: both, b: ("base",)}, f"{b}: no asarrc image"),
+                ({a: ("base",), b: ("base",)}, f"{a}: no asarrc image"),
+                ({a: ("base",)}, f"{a}: no asarrc image")]):
+            code, said = self.candidate_with(f"part{i}", images)
+            self.assertEqual(code, 1, images)
+            self.assertIn(missing, said)
+        # a core image beside them has no such rule here: board_images.py check has its table
+        self.assertEqual(self.candidate_with("core", {a: both, "RAK_4631_repeater": ("asarrc",)})[0], 0)
 
     def test_an_asarrc_image_that_leaves_arrc_nodes_without_a_manifest_is_refused(self):
         cand = self.path("candidate-lou-22")

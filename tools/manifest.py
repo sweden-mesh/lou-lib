@@ -146,7 +146,7 @@ def alias(full_json, features, out):
 def candidate(cand_dir):
     """Exit 0 when the candidate's images and unsigned manifests hold together, 1 with each
     problem otherwise. Nothing is signed before this passes (release-candidate.sh)."""
-    problems, by_image, variants = [], {}, set()
+    problems, by_image, variants, boards = [], {}, set(), {}
     names = sorted(os.listdir(cand_dir))
     for name in names:
         if not name.endswith(".unsigned.json"):
@@ -166,6 +166,7 @@ def candidate(cand_dir):
                 or not im.group("env").endswith(OBSERVER_ENV):
             continue
         env, features = im.group("env"), im.group("features")
+        boards.setdefault(env, set()).add(features)
         of = by_image.get(name, [])
         own = [m for m in of if m.get("aliasOf") is None]
         if len(own) != 1 or own[0].get("variant") != f"{env}-{features}":
@@ -178,6 +179,12 @@ def candidate(cand_dir):
                 if f"{env}-{old}" not in variants:
                     problems.append(f"{env}: nothing is offered to its {old} nodes (no {env}-{old} "
                                     f"manifest, its own or an alias of {env}-{features})")
+    # board-images.txt lists no Observer board, so they are held to each other: once one has a base
+    # image, each needs both. A node takes only its own combination, and gets no updates without it.
+    if any("base" in combos for combos in boards.values()):
+        for env, combos in sorted(boards.items()):
+            for features in sorted({"base", FULL} - combos):
+                problems.append(f"{env}: no {features} image")
     for p in problems:
         print(p)
     return 1 if problems else 0
