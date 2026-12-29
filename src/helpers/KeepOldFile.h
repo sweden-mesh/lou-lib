@@ -13,9 +13,9 @@
 // Pure, but for the file calls, which are those of the nRF52 core. Tested with its real littlefs in planning/firmware/nrf52-storage.
 
 // A file that is made for the first time gets its name when it is whole: else a start after a power cut takes the beginning of it
-// for all of it. `write(file)` gives how many bytes it wrote, or -1.
-template <class FS, class WRITE>
-bool makeWhole(FS& fs, const char* name, const char* while_writing, uint8_t for_reading, uint8_t for_writing, WRITE write) {
+// for all of it. `write(file)` gives how many bytes it wrote, or -1. `right()` looks at what was written, before it gets its name.
+template <class FS, class WRITE, class RIGHT>
+bool makeWhole(FS& fs, const char* name, const char* while_writing, uint8_t for_reading, uint8_t for_writing, WRITE write, RIGHT right) {
   fs.remove(while_writing);
   int32_t bytes = -1;
   {
@@ -26,24 +26,29 @@ bool makeWhole(FS& fs, const char* name, const char* while_writing, uint8_t for_
     auto file = fs.open(while_writing, for_reading);     // the core's close() does not say when it failed
     const bool whole = file && (int32_t)file.size() == bytes;
     if (file) file.close();
-    if (whole && fs.rename(while_writing, name)) return true;
+    if (whole && right() && fs.rename(while_writing, name)) return true;
   }
   fs.remove(while_writing);
   return false;
 }
+template <class FS, class WRITE>
+bool makeWhole(FS& fs, const char* name, const char* while_writing, uint8_t for_reading, uint8_t for_writing, WRITE write) {
+  return makeWhole(fs, name, while_writing, for_reading, for_writing, write, [] { return true; });
+}
 
-// Is there a file, and does it hold anything? A move that was cut off in older firmware left an empty one.
+// How much a file holds: 0 also when there is none, -1 when it is there and can't be opened, for want of memory.
 template <class FS>
-bool holdsData(FS& fs, const char* name, uint8_t for_reading) {
+int32_t bytesIn(FS& fs, const char* name, uint8_t for_reading) {
   auto file = fs.open(name, for_reading);
-  const bool yes = file && file.size() > 0;
-  if (file) file.close();
-  return yes;
+  if (!file) return fs.exists(name) ? -1 : 0;
+  const int32_t bytes = file.size();
+  file.close();
+  return bytes;
 }
 
 template <class FS>
-bool sameFile(FS& a, FS& b, const char* name, uint8_t for_reading) {
-  auto x = a.open(name, for_reading), y = b.open(name, for_reading);
+bool sameFile(FS& a, const char* name, FS& b, const char* name_b, uint8_t for_reading) {
+  auto x = a.open(name, for_reading), y = b.open(name_b, for_reading);
   bool same = x && y && x.size() == y.size();
   uint8_t p[64], q[64];
   for (uint32_t left = same ? x.size() : 0; same && left > 0;) {
@@ -61,19 +66,25 @@ template <class FS>
 bool moveWhole(FS& from, FS& to, const char* name, const char* while_writing, uint8_t for_reading, uint8_t for_writing) {
   auto old = from.open(name, for_reading);
   if (!old) return false;
-  bool ok = makeWhole(to, name, while_writing, for_reading, for_writing, [&old](decltype(old)& file) -> int32_t {
+  const bool ok = makeWhole(to, name, while_writing, for_reading, for_writing, [&old](decltype(old)& file) -> int32_t {
     uint8_t buf[64];
     int32_t bytes = 0;
     for (int n; (n = old.read(buf, sizeof(buf))) > 0; bytes += n) if ((int)file.write(buf, n) != n) return -1;
     return bytes == (int32_t)old.size() ? bytes : -1;
-  });
+  }, [&] { return sameFile(from, name, to, while_writing, for_reading); });
   old.close();
-  if (ok && !sameFile(from, to, name, for_reading)) {
-    to.remove(name);
-    ok = false;
-  }
   if (ok) from.remove(name);
   return ok;
+}
+
+// At each start: what an older build kept in another storage comes over, once. The list in use wins: an old one beside it was
+// copied before a power cut, or made by an older build in between. An empty one in use is a move that such a build was cut off in.
+template <class FS>
+void bringOver(FS& from, FS& to, const char* name, const char* while_writing, uint8_t for_reading, uint8_t for_writing) {
+  if (!from.exists(name)) return;
+  const int32_t in_use = bytesIn(to, name, for_reading);
+  if (in_use > 0) from.remove(name);
+  else if (in_use == 0) moveWhole(from, to, name, while_writing, for_reading, for_writing);
 }
 
 // Blocks for a new file of `bytes`: a block of 128 bytes holds 120 of them on average, since it also says where others lie.

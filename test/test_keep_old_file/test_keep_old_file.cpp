@@ -10,8 +10,8 @@
 struct Disk {
   std::map<std::string, std::string> files;
   std::string log;
-  bool opens = true, seeks = true, truncates = true, renames = true, bad_close = false, bad_read = false, flips = false;
-  size_t room = 100000;
+  bool opens = true, seeks = true, truncates = true, renames = true, bad_close = false, bad_read = false, flips = false, no_memory = false, cut_at_rename = false;
+  size_t room = 100000; int busy = 0;       // so many times there is no memory to open a file
   struct File {
     Disk* d = nullptr; std::string name, now; size_t at = 0; bool ok = false, failed = false, writing = false;
     operator bool() const { return ok; }
@@ -21,17 +21,18 @@ struct Disk {
     size_t size() const { return now.size(); }
     int read(void* to, size_t n) { n = std::min(n, now.size() - at); if (d->bad_read && at) return 0; memcpy(to, now.data() + at, n); at += n; return (int)n; }
     size_t write(const void* p, size_t n) { if (n > d->room) return 0; d->room -= n; now.replace(at, std::string::npos, std::string((const char*)p, n)); at = now.size(); return n; }
-    void close() { if (writing && d->bad_close) now.clear(); d->log += "close "; if (!failed) d->files[name] = now; ok = false; }     // the new one counts from here
+    void close() { if (writing && d->bad_close) now.clear(); if (writing && d->flips && now.size()) now.back() ^= 1; d->log += "close "; if (!failed) d->files[name] = now; ok = false; }     // the new one counts from here
   };
   File open(const char* name, uint8_t mode) {
     EXPECT_TRUE(mode == 7 || mode == 3);
     log += "open "; File f; f.writing = mode == 7;
-    if (mode == 3) { f.d = this; f.name = name; f.failed = true; f.ok = files.count(name) > 0; if (f.ok) f.now = files[name]; return f; } f.d = this; f.name = name; f.ok = opens;
+    if (mode == 3) { f.d = this; f.name = name; f.failed = true; f.ok = !no_memory && busy-- <= 0 && files.count(name) > 0; if (f.ok) f.now = files[name]; return f; } f.d = this; f.name = name; f.ok = opens;
     if (files.count(name)) f.now = files[name];
     f.at = f.now.size();                                                    // as the core: at the end
     return f;
   }
-  bool rename(const char* a, const char* b) { if (!renames) return false; files[b] = files[a]; if (flips) files[b].back() ^= 1; files.erase(a); return true; }
+  bool rename(const char* a, const char* b) { if (cut_at_rename) throw 1; if (!renames) return false; files[b] = files[a]; files.erase(a); return true; }
+  bool exists(const char* name) { return files.count(name) > 0; }
   bool remove(const char* name) { log += "remove "; files.erase(name); return true; }
 };
 static bool save(Disk& d, bool fits, int fail_first = 0) {
@@ -81,9 +82,32 @@ TEST(KeepOldFile, AFileThatCouldNotBeMovedStays) {
   }
   Disk a, b; EXPECT_FALSE(move(a, b)); EXPECT_EQ(b.files.size(), 0u);          // nothing to move
 }
-TEST(KeepOldFile, AnEmptyFileHoldsNothing) {
-  Disk d; EXPECT_FALSE(holdsData(d, "/l", 3)); d.files["/l"] = ""; EXPECT_FALSE(holdsData(d, "/l", 3)); d.files["/l"] = "x"; EXPECT_TRUE(holdsData(d, "/l", 3));
+TEST(KeepOldFile, HowMuchAFileHolds) {
+  Disk d; EXPECT_EQ(bytesIn(d, "/l", 3), 0); d.files["/l"] = ""; EXPECT_EQ(bytesIn(d, "/l", 3), 0); d.files["/l"] = "xy"; EXPECT_EQ(bytesIn(d, "/l", 3), 2);
+  d.no_memory = true; EXPECT_EQ(bytesIn(d, "/l", 3), -1); EXPECT_EQ(bytesIn(d, "/none", 3), 0);
 }
+static void start(Disk& a, Disk& b) { bringOver(a, b, "/l", "/t", 3, 7); }
+TEST(KeepOldFile, TheListInUseWins) {
+  Disk a, b; a.files["/l"] = "sixty"; start(a, b); EXPECT_EQ(b.files["/l"], "sixty"); EXPECT_FALSE(a.exists("/l"));
+  a.files["/l"] = "three"; b.log = ""; start(a, b); EXPECT_FALSE(a.exists("/l")); EXPECT_EQ(b.files["/l"], "sixty"); EXPECT_EQ(b.log, "open close ");
+  b.files["/l"] = ""; start(a, b); EXPECT_EQ(b.files["/l"], "");                      // all contacts deleted: none come back
+  Disk c, full; c.files["/l"] = std::string(200, 'x'); full.room = 100; start(c, full); EXPECT_FALSE(full.exists("/l")); EXPECT_TRUE(c.exists("/l"));
+  full.room = 1000; start(c, full); EXPECT_EQ(full.files["/l"].size(), 200u);          // tried again at the next start
+  Disk d, cut; d.files["/l"] = "sixty"; cut.files["/l"] = ""; start(d, cut); EXPECT_EQ(cut.files["/l"], "sixty"); EXPECT_FALSE(d.exists("/l"));  // the move of an older build, cut off
+  Disk n, m; start(n, m); EXPECT_EQ(m.log, "");
+}
+TEST(KeepOldFile, WhatCannotBeReadNowDecidesNothing) {
+  for (const char* in_use : {"", "seventy"}) {
+    Disk a, b; a.files["/l"] = "sixty"; b.files["/l"] = in_use; b.no_memory = true; start(a, b);
+    EXPECT_EQ(b.files["/l"], in_use); EXPECT_TRUE(a.exists("/l"));
+    b.no_memory = false; b.busy = 1; start(a, b); EXPECT_EQ(b.files["/l"], in_use); EXPECT_TRUE(a.exists("/l"));      // only for a moment
+  }
+}
+TEST(KeepOldFile, AWrongCopyNeverGetsTheName) {
+  Disk a, b; a.files["/l"] = std::string(200, 'x'); b.flips = b.cut_at_rename = true;
+  EXPECT_NO_THROW(EXPECT_FALSE(move(a, b))); EXPECT_FALSE(b.exists("/l")); EXPECT_TRUE(a.exists("/l"));
+}
+static bool sameFile(Disk& a, Disk& b, const char* name, uint8_t mode) { return sameFile(a, name, b, name, mode); }
 TEST(KeepOldFile, SameFileLooksAtEveryByte) {
   for (size_t n : {1u, 64u, 65u, 200u}) for (size_t at = 0; at < n; at++) {
     Disk a, b; a.files["/l"] = b.files["/l"] = std::string(n, 'x'); EXPECT_TRUE(sameFile(a, b, "/l", 3));
