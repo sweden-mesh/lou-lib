@@ -126,7 +126,7 @@ struct MeshClockLive {
 // and ahead, must not shut the right time out for longer.
 static inline bool meshClockIsLive(MeshClockLive* live, uint32_t time, uint32_t now_s) {
   const uint32_t passed = now_s - live->at_s;
-  if (live->time == 0 || passed > MESH_CLOCK_LIVE_KEPT_SECS || time >= live->time + passed) {
+  if (passed > MESH_CLOCK_LIVE_KEPT_SECS || time >= live->time + passed) {
     live->time = time;
     live->at_s = now_s;
     return true;
