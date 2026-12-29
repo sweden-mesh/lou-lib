@@ -110,7 +110,8 @@ other nodes took it.
 From lou-24 a clock that runs ahead also comes back from the mesh. An Observer image whose time
 server has answered makes the tag of each advert whose timestamp is odd under `mcc3/clock-ntp|`
 instead. A node more than ten minutes ahead of such an advert takes its time, at most once an
-hour; an advert with the plain tag never sets a clock back. Nor does it move a set clock forward
+hour, and from lou-26 only at the second one in a row whose time has moved on as much as the time
+that passed: an old advert that is shared or sent again has the tag too. An advert with the plain tag never sets a clock back. Nor does it move a set clock forward
 by more than ten minutes (L24-17): only the time-server tag does, so one owner node that runs fast
 no longer carries the others with it; a clock never set still takes either tag. Images before
 lou-24 do not know the second tag: they take time from the other half of those adverts, and never

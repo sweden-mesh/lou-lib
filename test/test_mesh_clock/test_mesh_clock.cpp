@@ -116,6 +116,37 @@ TEST(MeshClockBack, OnceAnHour) {
   EXPECT_TRUE(meshClockBackDue(&back, 0xFFFFF000UL + MESH_CLOCK_BACK_WINDOW_MS));
 }
 
+TEST(MeshClockRuns, AnOldAdvertSentAgainDoesNot) {
+  MeshClockSeen seen = {};
+  uint32_t ms = 7000;
+  EXPECT_FALSE(meshClockRuns(&seen, REAL, ms)) << "the first shows nothing";
+  EXPECT_FALSE(meshClockRuns(&seen, REAL, ms)) << "a copy of it";
+  for (int i = 0; i < 20; i++) EXPECT_FALSE(meshClockRuns(&seen, REAL, ms += 60000)) << i;
+  EXPECT_FALSE(meshClockRuns(&seen, REAL - 3600, ms += 60000)) << "an older one";
+  EXPECT_FALSE(meshClockRuns(&seen, REAL + 86400, ms += 60000)) << "another old one, a day later than that";
+}
+
+TEST(MeshClockRuns, TheSecondFromALiveClockDoesAlsoAfterAnOldOne) {
+  MeshClockSeen seen = {};
+  EXPECT_FALSE(meshClockRuns(&seen, REAL, 7000));
+  EXPECT_TRUE(meshClockRuns(&seen, REAL + 43200, 7000 + 43200000UL)) << "twelve hours later";
+  EXPECT_FALSE(meshClockRuns(&seen, REAL - 86400, 7000 + 50000000UL)) << "an old one between";
+  EXPECT_FALSE(meshClockRuns(&seen, REAL + 86400, 7000 + 86400000UL));
+  EXPECT_TRUE(meshClockRuns(&seen, REAL + 90000, 7000 + 90000000UL));
+}
+
+TEST(MeshClockRuns, WithinTwoMinutesEitherWayAndAcrossTheWrap) {
+  for (int off : {-(int)MESH_CLOCK_STEP_SECS - 1, -(int)MESH_CLOCK_STEP_SECS, 0, (int)MESH_CLOCK_STEP_SECS, (int)MESH_CLOCK_STEP_SECS + 1}) {
+    MeshClockSeen seen = {};
+    meshClockRuns(&seen, REAL, 0xFFFFF000UL);
+    EXPECT_EQ(abs(off) <= (int)MESH_CLOCK_STEP_SECS, meshClockRuns(&seen, REAL + 3600 + off, 0xFFFFF000UL + 3600000UL)) << off;
+  }
+  MeshClockSeen seen = {};
+  meshClockRuns(&seen, REAL, 5000);
+  EXPECT_FALSE(meshClockRuns(&seen, REAL, 6000)) << "two copies a second apart";
+  EXPECT_TRUE(meshClockRuns(&seen, REAL + 1, 6500));
+}
+
 TEST(MeshClockNtpAdvert, AServerTimeNotHeldAndOdd) {
   EXPECT_TRUE(meshClockNtpAdvert(true, REAL + 1, REAL + 1));
   EXPECT_FALSE(meshClockNtpAdvert(true, REAL, REAL)) << "the even half keeps the plain tag";

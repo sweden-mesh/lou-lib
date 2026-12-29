@@ -23,7 +23,9 @@
 // advert with an odd timestamp under MESH_CLOCK_NTP_LABEL instead (meshClockNtpAdvert). Feat2 is
 // not free for it: auto-scope's fingerprint is there, and companions read it. A node ahead of
 // that advert by more than MESH_CLOCK_BACK_SECS takes its time, at most once in
-// MESH_CLOCK_BACK_WINDOW_MS. Images before lou-24 read the second tag as no tag: they still take
+// MESH_CLOCK_BACK_WINDOW_MS, and from lou-26 only when the tagged advert before it shows that the
+// time runs (meshClockRuns): an old advert, shared by a companion or recorded and sent again, has
+// the tag as well. Images before lou-24 read the second tag as no tag: they still take
 // time from the even half of those adverts, and as they never make the second tag, nothing they
 // send can set a clock back.
 //
@@ -108,6 +110,24 @@ struct MeshClockBack {
 
 static inline bool meshClockBackDue(const MeshClockBack* back, uint32_t now_ms) {
   return !back->done || now_ms - back->at_ms >= MESH_CLOCK_BACK_WINDOW_MS;
+}
+
+// The last time-server time that would have set the clock back, owned by the caller.
+struct MeshClockSeen {
+  uint32_t time;
+  uint32_t at_ms;
+};
+
+// Whether `time`, heard now, is as much later than the one before it as the time that passed. The
+// same old advert heard again is not, nor another old one. Keeps `time` for the next.
+static inline bool meshClockRuns(MeshClockSeen* seen, uint32_t time, uint32_t now_ms) {
+  const uint32_t passed = (now_ms - seen->at_ms) / 1000;
+  const bool runs = time > seen->time &&
+                    time <= seen->time + passed + MESH_CLOCK_STEP_SECS &&
+                    time + MESH_CLOCK_STEP_SECS >= seen->time + passed;
+  seen->time = time;
+  seen->at_ms = now_ms;
+  return runs;
 }
 
 static inline void meshClockBackTaken(MeshClockBack* back, uint32_t now_ms) {
