@@ -215,6 +215,10 @@ An image that reaches into it does without. The base's `platformio.ini` turns it
   contacts, the channels and the channels' keys are among it, as in stock MeshCore: do not share it.
 - From lou-26 a companion looks for its own private key in the contacts' storage at each start and writes zeros over it
   (`src/helpers/OldKeyCopy.h`). An early firmware kept the key there, and a removed file's bytes stay in the flash.
+- From lou-26 a copy of the key and the settings lies outside the storage, in the 8 KB below 0xCF000 (`src/helpers/SecondCopy.h`, turned on with
+  `LOU_SECOND_COPY` and one more `--wrap` line). When the storage does not open, or holds files but no sound key, both are put back.
+  Settings changed since the last start are not in it. `erase`, a factory reset and an empty storage take the copy with them: before a radio is given
+  away, erase it with lou-26 or later, since older firmware's `erase` does not know the copy. It is masked for the chip like the spare place.
 - A save takes about twice as long, because each page is written twice.
 - The second file system, with contacts, channels and the channels' keys (from 0xD4000, or on a separate
   chip), is not covered.
