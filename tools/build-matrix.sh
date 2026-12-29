@@ -133,6 +133,7 @@ flags_for() {
     echo "-DLOU_COMPANION=1 -DENABLE_USB_INTERFACE=1"
     return 0
   fi
+  [ "$combo" = base ] && return 0   # none of the three: every image's own parts, no -D flag
   while [ -n "$rest" ]; do
     case "${rest:0:2}" in
       as) flags="$flags -DWITH_AUTO_SCOPE=1" ;;

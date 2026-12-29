@@ -7,7 +7,7 @@
 #include "helpers/ForkText.h"
 
 TEST(ForkFeatureToken, EveryCombinationHasItsName) {
-  EXPECT_STREQ(forkFeatureToken(false, false, false), "");
+  EXPECT_STREQ(forkFeatureToken(false, false, false), "base");
   EXPECT_STREQ(forkFeatureToken(false, false, true), "rc");
   EXPECT_STREQ(forkFeatureToken(false, true, false), "ar");
   EXPECT_STREQ(forkFeatureToken(false, true, true), "arrc");
@@ -25,6 +25,7 @@ TEST(ForkFeatureToken, CodesInFixedOrderAndNeverADash) {
     const bool on[3] = { (bits & 4) != 0, (bits & 2) != 0, (bits & 1) != 0 };
     std::string want;
     for (int i = 0; i < 3; i++) if (on[i]) want += order[i];
+    if (want.empty()) want = "base";   // an image with none has a name too, or its version names nothing
     const char* got = forkFeatureToken(on[0], on[1], on[2]);
     EXPECT_EQ(want, got) << bits;
     EXPECT_EQ(nullptr, strchr(got, '-')) << got;
@@ -39,6 +40,7 @@ TEST(ForkFeatureToken, ThisBuildNamesItsOwnSwitches) {
 #ifdef WITH_MQTT_COMMAND
   want += "rc";
 #endif
+  if (want.empty()) want = "base";
   EXPECT_EQ(want, FORK_FEATURE_TOKEN);
 }
 
@@ -114,6 +116,8 @@ TEST(ForkFeatureToken, TheVersionNamesTheFeatures) {
   EXPECT_STREQ("rc", f);
   EXPECT_TRUE(forkFeaturesOfVersion("nrf52-v1.17.1-lou-15-asarrc-1a2b3c4d", f, sizeof(f)));
   EXPECT_STREQ("asarrc", f);
+  EXPECT_TRUE(forkFeaturesOfVersion("esp32s3-v1.19.0-lou-25-base-observer-1a2b3c4d", f, sizeof(f)));
+  EXPECT_STREQ("base", f);
   EXPECT_FALSE(forkFeaturesOfVersion("esp32s3-v1.17.1-ar-13-16a05810", f, sizeof(f)));
   EXPECT_STREQ("", f);
   EXPECT_FALSE(forkFeaturesOfVersion("esp32s3-v1.17.1-lou-14-rcar-1a2b3c4d", f, sizeof(f)));  // wrong order

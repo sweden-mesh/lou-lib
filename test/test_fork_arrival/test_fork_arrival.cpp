@@ -83,6 +83,11 @@ TEST(ForkArrivalMarker, IsLeftOnlyForAnUpdateWithAFeatureTheRunningImageLacks) {
   // a version that names no features, an image without any, nothing at all
   EXPECT_FALSE(forkArrivalMarkerWanted("ar", "esp32s3-v1.17.1-ar-13-16a05810"));
   EXPECT_FALSE(forkArrivalMarkerWanted("", V21));
+  // the base image has none of the three: every other image brings something it lacks
+  EXPECT_TRUE(forkArrivalMarkerWanted("base", V21));
+  EXPECT_TRUE(forkArrivalMarkerWanted("base", "esp32s3-v1.19.0-lou-25-as-1a2b3c4d"));
+  EXPECT_FALSE(forkArrivalMarkerWanted("base", "esp32s3-v1.19.0-lou-25-base-1a2b3c4d"));
+  EXPECT_FALSE(forkArrivalMarkerWanted("arrc", "esp32s3-v1.19.0-lou-25-base-1a2b3c4d"));
   EXPECT_FALSE(forkArrivalMarkerWanted("ar", NULL));
   EXPECT_FALSE(forkArrivalMarkerWanted(NULL, V21));
   EXPECT_FALSE(forkArrivalMarkerWanted("nope", V21));
@@ -101,6 +106,32 @@ TEST(ForkArrival, FromArRemoteCommandStartsOffAndTheKeyIsKept) {
   EXPECT_TRUE(n.auto_reply);
   EXPECT_EQ("A1B2", n.command_key);
   EXPECT_EQ(0u, n.files.count(FORK_ARRIVAL_FILE));
+}
+
+// A node that ran the full image, went to base and comes back: both features start off, and
+// the files base left alone (the command key among them) are still there.
+TEST(ForkArrival, FromBaseBothStartOffAndTheKeyIsKept) {
+  Node n;
+  n.auto_reply = true; n.plane = true; n.command_key = "A1B2";
+  n.updateTaken("base", "esp32s3-v1.19.0-lou-25-asarrc-1a2b3c4d");
+  ASSERT_EQ("base", n.files[FORK_ARRIVAL_FILE]);
+  ForkArrival a = n.start("asarrc");
+  EXPECT_TRUE(a.known);
+  EXPECT_FALSE(n.auto_reply);
+  EXPECT_FALSE(n.plane);
+  EXPECT_EQ("A1B2", n.command_key);
+  EXPECT_EQ(0u, n.files.count(FORK_ARRIVAL_FILE));
+}
+
+// The other way nothing is switched: base has neither, and leaves their files as they are.
+TEST(ForkArrival, ToBaseNothingIsSwitched) {
+  Node n;
+  n.auto_reply = true; n.plane = true;
+  n.updateTaken("asarrc", "esp32s3-v1.19.0-lou-25-base-1a2b3c4d");
+  EXPECT_EQ(0u, n.files.count(FORK_ARRIVAL_FILE));
+  n.start("base");
+  EXPECT_TRUE(n.auto_reply && n.plane);
+  EXPECT_EQ(0, n.saves);
 }
 
 TEST(ForkArrival, FromRcAutoReplyStartsOffAndThePlaneIsLeftAlone) {
@@ -189,7 +220,9 @@ TEST(ForkArrival, TheDecisionForEveryPair) {
     { "arrc", "ar", false, true }, { "arrc", "rc", true, false }, { "arrc", "arrc", false, false },
     { "ar", "ar", false, false },  { "ar", "rc", true, false },   { "ar", "arrc", false, false },
     { "rc", "ar", false, true },   { "rc", "rc", false, false },  { "rc", "arrc", false, false },
-    { "", "ar", false, false },    { "", "arrc", false, false },
+    { "base", "ar", false, false },  { "base", "arrc", false, false },
+    { "ar", "base", true, false },   { "rc", "base", false, true },
+    { "arrc", "base", true, true },  { "as", "base", false, false },
   };
   for (const auto& r : rows) {
     ForkArrival a = forkArrivalFrom(r.own, r.from, strlen(r.from));
@@ -203,7 +236,9 @@ TEST(ForkArrival, TheDecisionForEveryPair) {
 }
 
 TEST(ForkArrival, ATokenIsItsBits) {
-  EXPECT_EQ(0, forkFeatureBits("", 0));
+  EXPECT_EQ(0, forkFeatureBits("base", 4));
+  EXPECT_EQ(-1, forkFeatureBits("", 0));
+  EXPECT_EQ(-1, forkFeatureBits("bas", 3));
   EXPECT_EQ(FORK_BIT_MQTT_COMMAND, forkFeatureBits("rc", 2));
   EXPECT_EQ(FORK_BIT_AUTO_REPLY, forkFeatureBits("ar", 2));
   EXPECT_EQ(FORK_BIT_AUTO_REPLY | FORK_BIT_MQTT_COMMAND, forkFeatureBits("arrc", 4));
@@ -286,6 +321,8 @@ TEST(ForkVariantScan, OnlyAWholeNameWithATokenAndItsNulCounts) {
   // the prefix twice over, the second the name
   EXPECT_TRUE(scanAll(env + "-" + env + "-ar" + '\0', 16, &token));
   EXPECT_EQ("ar", token);
+  EXPECT_TRUE(scanAll(env + "-base" + '\0', 16, &token));
+  EXPECT_EQ("base", token);
 }
 
 TEST(ForkVariantScan, TheEnvIsThisImagesOwnNameWithoutItsToken) {

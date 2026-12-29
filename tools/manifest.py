@@ -56,7 +56,8 @@ import secrets
 import shutil
 import sys
 
-FEATURE_TOKENS = ("as", "ar", "rc", "asar", "asrc", "arrc", "asarrc")
+# base: none of the three, only what every image has (from lou-25)
+FEATURE_TOKENS = ("base", "as", "ar", "rc", "asar", "asrc", "arrc", "asarrc")
 # The one image of an Observer board, by release: arrc in lou-21, asarrc from lou-22. Each full
 # image is offered, through an alias, to the board's nodes on every older combination.
 ALIASES_OF = {"arrc": ("ar", "rc"), "asarrc": ("ar", "rc", "arrc")}

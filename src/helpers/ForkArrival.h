@@ -26,7 +26,7 @@
 #define FORK_BIT_MQTT_COMMAND   1     // forkFeatureToken's own order
 #define FORK_BIT_AUTO_REPLY     2
 
-// The features a token names, as bits; -1 when it is not a token. "" is the image with none.
+// The features a token names, as bits; -1 when it is not a token. "base", the image with none, is 0.
 static inline int forkFeatureBits(const char* token, size_t len) {
   if (token == NULL) return -1;
   for (int bits = 0; bits < 8; bits++) {
@@ -37,14 +37,13 @@ static inline int forkFeatureBits(const char* token, size_t len) {
 }
 
 // Does the running image leave a marker for the update it has just taken? Only when the
-// version on offer names a feature this image lacks. An image with no feature leaves none:
-// no release is built that way, and an empty marker would read as a failed write.
+// version on offer names a feature this image lacks.
 static inline bool forkArrivalMarkerWanted(const char* own_token, const char* incoming_version) {
   char incoming[FORK_ARRIVAL_TOKEN_MAX];
   if (own_token == NULL || !forkFeaturesOfVersion(incoming_version, incoming, sizeof(incoming))) return false;
   const int own = forkFeatureBits(own_token, strlen(own_token));
   const int in = forkFeatureBits(incoming, strlen(incoming));
-  return own > 0 && in > 0 && (in & ~own) != 0;
+  return own >= 0 && in >= 0 && (in & ~own) != 0;
 }
 
 // The marker as read: the token without the line end an editor or a tool may have added.
@@ -61,12 +60,12 @@ struct ForkArrival {
 };
 
 // What to switch off in an image of 'own_token' that came from one of 'from'. Nothing when
-// 'from' is no token or the empty one, and nothing for a feature the old image had.
+// 'from' is no token, and nothing for a feature the old image had.
 static inline ForkArrival forkArrivalFrom(const char* own_token, const char* from, size_t from_len) {
   ForkArrival a = { false, false, false };
   const int own = own_token ? forkFeatureBits(own_token, strlen(own_token)) : -1;
   const int old = forkFeatureBits(from, from_len);
-  if (own < 0 || old <= 0) return a;
+  if (own < 0 || old < 0) return a;
   a.known = true;
   a.auto_reply_off = ((own & ~old) & FORK_BIT_AUTO_REPLY) != 0;
   a.mqtt_command_off = ((own & ~old) & FORK_BIT_MQTT_COMMAND) != 0;
@@ -113,7 +112,7 @@ static inline bool forkVariantTokenFind(const ForkVariantScan* s, const uint8_t*
     size_t n = 0;
     while (n < room && n < FORK_ARRIVAL_TOKEN_MAX && token[n] != 0) n++;
     if (n == room || n == FORK_ARRIVAL_TOKEN_MAX) continue;
-    if (n == 0 || n >= out_size || forkFeatureBits((const char *)token, n) <= 0) continue;
+    if (n == 0 || n >= out_size || forkFeatureBits((const char *)token, n) < 0) continue;
     memcpy(out, token, n);
     out[n] = 0;
     return true;
