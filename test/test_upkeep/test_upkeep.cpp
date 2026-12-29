@@ -24,6 +24,13 @@ TEST(UpkeepCutoff, ThreeLowReadingsStopAndThreeHighOnesResume) {
   EXPECT_FALSE(c.cut);
 }
 
+TEST(UpkeepCutoff, OneReadingBelowIsALowBattery) {
+  EXPECT_TRUE(upkeepBatteryLow(true, 3399, 3400));
+  EXPECT_FALSE(upkeepBatteryLow(true, 3400, 3400));
+  EXPECT_FALSE(upkeepBatteryLow(true, 0, 3400)) << "a board that cannot read its battery";
+  EXPECT_FALSE(upkeepBatteryLow(false, 3000, 3400)) << "cutoff off: its owner does not want the rule";
+}
+
 TEST(UpkeepCutoff, TheThresholdItselfDoesNotStop) {
   UpkeepCutoff c = {};
   feed(&c, 3400, 10);

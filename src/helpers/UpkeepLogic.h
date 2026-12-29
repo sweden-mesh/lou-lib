@@ -74,6 +74,11 @@ static inline bool upkeepCutoffReading(UpkeepCutoff* c, bool enabled, uint16_t m
   return true;
 }
 
+// One reading below the cut-off. For what can wait, so one is enough.
+static inline bool upkeepBatteryLow(bool enabled, uint16_t mv, uint16_t stop_mv) {
+  return enabled && mv != 0 && mv < stop_mv;
+}
+
 // ---- watchdog -----------------------------------------------------------------------------
 //
 // Evidence is any change in the radio's count of packets received, good or bad. The limit is

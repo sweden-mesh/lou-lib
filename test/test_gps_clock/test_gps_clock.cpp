@@ -34,6 +34,26 @@ TEST(GpsClock, OneSecondBeforeTheFloorIsWithoutTheTime) {
   EXPECT_EQ(GPS_CLOCK_START, gpsClockStep(&run, GPS_CLOCK_WAIT_MS, MESH_CLOCK_FLOOR - 1));
 }
 
+TEST(GpsClock, WaitsForTheBatteryAndThenLooks) {
+  GpsClockRun run = {};
+  for (uint32_t t = 0; t < 7200000UL; t += 1000) ASSERT_EQ(GPS_CLOCK_NONE, gpsClockStep(&run, t, LOST, true));
+  EXPECT_FALSE(run.looked) << "the look waits, it is not used up";
+  EXPECT_EQ(GPS_CLOCK_START, gpsClockStep(&run, 7200000UL, LOST, false));
+}
+
+TEST(GpsClock, TheTimeThatCameWhileTheBatteryWasLowIsEnough) {
+  GpsClockRun run = {};
+  EXPECT_EQ(GPS_CLOCK_NONE, gpsClockStep(&run, GPS_CLOCK_WAIT_MS, LOST, true));
+  EXPECT_EQ(GPS_CLOCK_NONE, gpsClockStep(&run, 90000, REAL, false));
+  EXPECT_FALSE(run.running);
+}
+
+TEST(GpsClock, ABatteryThatSagsUnderTheGpsDoesNotStretchTheRun) {
+  GpsClockRun run = started(GPS_CLOCK_WAIT_MS);
+  EXPECT_EQ(GPS_CLOCK_NONE, gpsClockStep(&run, 40000, LOST, true));
+  EXPECT_EQ(GPS_CLOCK_STOP, gpsClockStep(&run, GPS_CLOCK_WAIT_MS + GPS_CLOCK_LIMIT_MS, LOST, true));
+}
+
 TEST(GpsClock, StopsAsSoonAsTheClockIsSetByWhomever) {
   GpsClockRun run = started(GPS_CLOCK_WAIT_MS);
   EXPECT_EQ(GPS_CLOCK_NONE, gpsClockStep(&run, 40000, LOST + 10));

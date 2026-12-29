@@ -14,6 +14,9 @@
 // The look at the clock is GPS_CLOCK_WAIT_MS after the start, so a node that gets the time over
 // Wi-Fi or from a node of the same owner in that time never powers its GPS. One look per start.
 // "Without the time" is a clock before MESH_CLOCK_FLOOR. Whoever sets the clock ends the run.
+//
+// A node that comes back from a flat battery has no time either, and ten minutes of GPS without
+// sleep could empty it again: while the battery is low (upkeepBatteryLow) the look waits.
 #define GPS_CLOCK_WAIT_MS   30000UL
 #define GPS_CLOCK_LIMIT_MS  (10UL * 60UL * 1000UL)
 
@@ -28,9 +31,10 @@ struct GpsClockRun {
 // From the loop, all the time. START: start the GPS for the time; gpsClockNotStarted() when it
 // did not start (no GPS, or it is on already and sets the clock itself), and when its owner
 // switched it on or off meanwhile, so that the node may sleep. STOP: switch it off.
-static inline GpsClockStep gpsClockStep(GpsClockRun* run, uint32_t now_ms, uint32_t clock) {
+static inline GpsClockStep gpsClockStep(GpsClockRun* run, uint32_t now_ms, uint32_t clock,
+                                        bool battery_low = false) {
   if (!run->looked) {
-    if (now_ms < GPS_CLOCK_WAIT_MS) return GPS_CLOCK_NONE;
+    if (now_ms < GPS_CLOCK_WAIT_MS || battery_low) return GPS_CLOCK_NONE;
     run->looked = true;
     if (clock >= MESH_CLOCK_FLOOR) return GPS_CLOCK_NONE;
     run->running = true;
