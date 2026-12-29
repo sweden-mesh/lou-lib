@@ -213,13 +213,22 @@ An image that reaches into it does without. The base's `platformio.ini` turns it
   flash that the bootloader shows as `CURRENT.UF2`, and would otherwise give the private key to whoever
   gets that file. The file still shows the rest of that area. On boards without a separate flash chip the
   contacts, the channels and the channels' keys are among it, as in stock MeshCore: do not share it.
+- From lou-26 a companion looks for its own private key in the contacts' storage at each start and writes zeros over it
+  (`src/helpers/OldKeyCopy.h`). An early firmware kept the key there, and a removed file's bytes stay in the flash.
+- From lou-26 a copy of the key and the settings lies outside the storage, in the 8 KB below 0xCF000 (`src/helpers/SecondCopy.h`, turned on with
+  `LOU_SECOND_COPY` and one more `--wrap` line). When the storage does not open, or holds files but no sound key, both are put back.
+  Settings changed since the last start are not in it. `erase`, a factory reset and an empty storage take the copy with them: before a radio is given
+  away, erase it with lou-26 or later, since older firmware's `erase` does not know the copy. It is masked for the chip like the spare place.
 - A save takes about twice as long, because each page is written twice.
-- The second file system, with contacts, channels and the channels' keys (from 0xD4000, or on a separate
-  chip), is not covered.
+- The second file system, with contacts, channels and the channels' keys, is covered from lou-26 where it lies in the chip's own flash
+  (from 0xD4000), with 20 KB of spare places of its own below 0xCD000. A list also keeps its old version until the new one is whole
+  (`src/helpers/KeepOldFile.h`), on a separate chip too. Both need room side by side: up to 240 contacts, before and after the change.
+  With more, a power cut during a save can still cost the list.
 - If the flash refuses to store the spare copy or its note (worn out, after the core's 20 tries), that one save
   goes through without protection.
 - After a power cut, let this firmware start once before you flash an older one. The older one does not
-  read the log, and if you later go back to lou-25 it would put an old page back.
+  read the log, and if you later go back it would put an old page back. For contacts
+  and channels, "this firmware" is lou-26 or later: lou-25 does not read their log.
 - Both file systems share one page buffer in the core. A lock now keeps two tasks from changing it at
   the same time, a fault the core has by itself.
 - Worn flash is not covered: a storage that does not open for another reason is still erased.

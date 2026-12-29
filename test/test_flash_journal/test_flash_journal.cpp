@@ -132,6 +132,26 @@ TEST(FlashJournal, AWornSparePageDoesNotStopASave) {
   EXPECT_FALSE(start(f));
 }
 
+// One worn spare place of the four: the next one is used, and a cut still leaves the old page or the new, around a full log too.
+TEST(FlashJournal, AWornSparePageIsPassedOver) {
+  for (uint32_t worn = 0; worn < 4; worn++) for (int before : { 0, 1, 2, 3, 95, 96, 97 }) {
+    FakeFlash base; base.dead = BASE + worn * PG;
+    FlashJournal prep(base, BASE, STORE, STORE_END);
+    for (int i = 0; i <= before; i++) ASSERT_TRUE(prep.save(STORE, data(i).data()));
+    base.ops = 0;
+    FakeFlash whole = base;
+    ASSERT_TRUE(FlashJournal(whole, BASE, STORE, STORE_END).save(STORE, data(200).data()));
+    EXPECT_FALSE(start(whole));
+    for (int cut = 1; cut <= whole.ops; cut++) for (int part = 0; part < 3; part++) {
+      FakeFlash f = base; f.cut_at = cut; f.part = part;
+      EXPECT_THROW(FlashJournal(f, BASE, STORE, STORE_END).save(STORE, data(200).data()), Cut);
+      f.cut_at = 0;
+      start(f);
+      EXPECT_TRUE(f.page(STORE) == data(before) || f.page(STORE) == data(200)) << worn << ", " << before << " before, cut " << cut << "/" << part;
+    }
+  }
+}
+
 // The flash refuses one operation, whichever: the page is right all the same, and stays right.
 TEST(FlashJournal, OneRefusedOperationDoesNotStopASave) {
   for (int before : { 2, 128 }) for (int n = 1; n <= 8; n++) {
@@ -172,7 +192,7 @@ TEST(FlashJournal, AWornLogDoesNotStopASave) {
 // that must not close A's note, or the next start leaves A broken.
 TEST(FlashJournal, AnotherPagesOpenNoteIsLeftAlone) {
   FakeFlash f; FlashJournal j(f, BASE, STORE, STORE_END);
-  f.refuse = 5; f.refuse_to = 7;   // A: written page refused, erase refused; B: spare page's erase refused
+  f.refuse = 5; f.refuse_to = 10;   // A: written page refused, erase refused; B: the erase of all four spare pages refused
   EXPECT_FALSE(j.save(STORE, data(1).data()));
   EXPECT_TRUE(j.save(STORE + PG, data(2).data()));
   EXPECT_TRUE(start(f));
@@ -274,12 +294,13 @@ TEST(FlashJournal, ANoteInTheWrongRowIsNotFollowed) {
 }
 
 // The spare page stored a wrong bit and the power goes while the page itself is written: a note would
-// point to bad data, so none is made.
+// point to bad data, so its row stays empty, and the next place gets the note.
 TEST(FlashJournal, NoNoteForASparePageThatIsWrong) {
   FakeFlash f; FlashJournal j(f, BASE, STORE, STORE_END);
   f.dead = BASE;
   EXPECT_TRUE(j.save(STORE, data(3).data()));
-  for (uint32_t i = 0; i < PG; i++) ASSERT_EQ(f.mem[LOG + i], 0xFF) << i;
+  for (uint32_t i = 0; i < FLASH_JOURNAL_NOTE; i++) ASSERT_EQ(f.mem[LOG + i], 0xFF) << i;
+  EXPECT_EQ(f.mem[LOG + FLASH_JOURNAL_NOTE], 1);
 }
 
 // The bootloader shows the spare places to a computer. Whatever happens to the save, no piece of the page

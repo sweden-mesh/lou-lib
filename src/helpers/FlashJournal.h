@@ -23,8 +23,9 @@
 // among them, so they are written masked, and only the chip that wrote them can read them. The file still
 // shows what else lies in that area, such as the contacts' file system on boards without a flash chip for it.
 //
-// Older firmware does not read the log. After a power cut, firmware with the journal must start once
-// before older firmware is flashed: else a later return to the journal puts an old page back.
+// Older firmware does not read the log. After a power cut, the firmware that wrote it must start once
+// before older firmware is flashed: else a later return puts an old page back. For the contacts' log that is
+// lou-26, since lou-25 has only the other one.
 //
 // Pure; pinned by test/test_flash_journal. The nRF52 side is FlashJournalNrf52.cpp.
 
@@ -102,12 +103,13 @@ public:
   bool save(uint32_t page, uint8_t* data) {
     const uint32_t sum = _io.sum(page, data);
     uint32_t n = nextNote();
-    bool noted = true;
-    if (n >= FLASH_JOURNAL_NOTES) {
-      noted = _io.erase(noteAt(0));
-      n = 0;
-    }
-    if (noted) {
+    bool noted = false;
+    for (uint32_t i = 0; i < FLASH_JOURNAL_PLACES && !noted; i++) {   // a worn place is passed over, and its note left empty
+      if (i > 0) n++;
+      if (n >= FLASH_JOURNAL_NOTES) {
+        if (!_io.erase(noteAt(0))) break;
+        n = 0;
+      }
       _io.mask(page, sum, data);
       noted = _io.erase(place(n)) && _io.write(place(n), data, FLASH_JOURNAL_PAGE) && same(place(n), data);
       _io.mask(page, sum, data);
