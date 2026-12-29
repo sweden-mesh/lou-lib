@@ -38,6 +38,7 @@
 #define MESH_CLOCK_BACK_SECS   600
 #define MESH_CLOCK_FORWARD_SECS  600
 #define MESH_CLOCK_LIVE_SECS   600
+#define MESH_CLOCK_LIVE_KEPT_SECS  (7 * 86400UL)
 #define MESH_CLOCK_BACK_WINDOW_MS  (60UL * 60UL * 1000UL)
 
 #define MESH_CLOCK_TAG_INPUT   (sizeof(MESH_CLOCK_LABEL) - 1 + 32 + 32 + 4)
@@ -113,17 +114,24 @@ static inline bool meshClockBackDue(const MeshClockBack* back, uint32_t now_ms) 
   return !back->done || now_ms - back->at_ms >= MESH_CLOCK_BACK_WINDOW_MS;
 }
 
-// The newest time-server time heard since the start, owned by the caller.
+// The newest time-server time heard since the start, owned by the caller; `at_s` is uptime.
 struct MeshClockLive {
   uint32_t time;
-  uint32_t at_ms;
+  uint32_t at_s;
 };
 
 // Whether a time-server time heard now is no older than that one with the time that passed since,
-// less ten minutes for its way here and a 64th for an uptime counter that runs fast. The first counts.
-static inline bool meshClockIsLive(const MeshClockLive* live, uint32_t time, uint32_t now_ms) {
-  const uint32_t passed = (now_ms - live->at_ms) / 1000;
-  return live->time == 0 || time + MESH_CLOCK_LIVE_SECS + passed / 64 >= live->time + passed;
+// less ten minutes for its way here and a 64th for an uptime counter that runs fast. A newer one is
+// kept in its place. The first one counts, and the first after seven days: a server that was wrong,
+// and ahead, must not shut the right time out for longer.
+static inline bool meshClockIsLive(MeshClockLive* live, uint32_t time, uint32_t now_s) {
+  const uint32_t passed = now_s - live->at_s;
+  if (live->time == 0 || passed > MESH_CLOCK_LIVE_KEPT_SECS || time >= live->time + passed) {
+    live->time = time;
+    live->at_s = now_s;
+    return true;
+  }
+  return time + MESH_CLOCK_LIVE_SECS + passed / 64 >= live->time + passed;
 }
 
 static inline void meshClockBackTaken(MeshClockBack* back, uint32_t now_ms) {

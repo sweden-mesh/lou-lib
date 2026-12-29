@@ -117,27 +117,51 @@ TEST(MeshClockBack, OnceAnHour) {
 }
 
 TEST(MeshClockLive, TheFirstAfterAStartCounts) {
-  MeshClockLive none = {};
-  EXPECT_TRUE(meshClockIsLive(&none, REAL, 0));
-  EXPECT_TRUE(meshClockIsLive(&none, REAL, 0xFFFFFFFFUL));
+  MeshClockLive live = {};
+  EXPECT_TRUE(meshClockIsLive(&live, REAL, 70));
+  EXPECT_EQ(REAL, live.time);
+  EXPECT_EQ(70u, live.at_s);
 }
 
 TEST(MeshClockLive, AnOldAdvertSentAgainDoesNotAndALiveOneDoes) {
-  MeshClockLive live = {REAL, 7000};
   const uint32_t day = 86400;
-  EXPECT_FALSE(meshClockIsLive(&live, REAL, 7000 + day * 1000)) << "the newest itself, a day later";
-  EXPECT_FALSE(meshClockIsLive(&live, REAL - day, 7000)) << "an older one";
-  EXPECT_FALSE(meshClockIsLive(&live, REAL + day / 2, 7000 + day * 1000)) << "one it missed, half a day old";
-  EXPECT_TRUE(meshClockIsLive(&live, REAL + day, 7000 + day * 1000));
-  EXPECT_TRUE(meshClockIsLive(&live, REAL + 2 * day, 7000 + day * 1000)) << "later than expected is no old one";
-  EXPECT_TRUE(meshClockIsLive(&live, REAL, 8000)) << "a copy a second later";
+  const auto live = [](uint32_t time, uint32_t passed) {
+    MeshClockLive last = {REAL, 70};
+    return meshClockIsLive(&last, time, 70 + passed);
+  };
+  EXPECT_FALSE(live(REAL, day)) << "the newest itself, a day later";
+  EXPECT_FALSE(live(REAL - day, 0)) << "an older one";
+  EXPECT_FALSE(live(REAL + day / 2, day)) << "one it missed, half a day old";
+  EXPECT_TRUE(live(REAL + day, day));
+  EXPECT_TRUE(live(REAL + 2 * day, day)) << "later than expected is no old one";
+  EXPECT_TRUE(live(REAL, 1)) << "a copy a second later";
 }
 
-TEST(MeshClockLive, TenMinutesAndASixtyFourthAndAcrossTheWrap) {
-  MeshClockLive live = {REAL, 0xFFFFF000UL};
-  const uint32_t passed = 640000, slack = MESH_CLOCK_LIVE_SECS + passed / 64;     // 7 days
-  EXPECT_TRUE(meshClockIsLive(&live, REAL + passed - slack, 0xFFFFF000UL + passed * 1000));
-  EXPECT_FALSE(meshClockIsLive(&live, REAL + passed - slack - 1, 0xFFFFF000UL + passed * 1000));
+TEST(MeshClockLive, TheSameOneAgainAndAgainDoesNotBecomeTheNewest) {
+  MeshClockLive last = {};
+  meshClockIsLive(&last, REAL, 0);
+  int taken = 0;
+  for (uint32_t s = 540; s < 2 * 86400; s += 540) taken += meshClockIsLive(&last, REAL, s);
+  EXPECT_EQ(1, taken) << "after nine minutes, and then never";
+  EXPECT_EQ(0u, last.at_s);
+}
+
+TEST(MeshClockLive, TenMinutesAndASixtyFourth) {
+  const uint32_t passed = 576000, slack = MESH_CLOCK_LIVE_SECS + passed / 64;
+  MeshClockLive last = {REAL, 5};
+  EXPECT_TRUE(meshClockIsLive(&last, REAL + passed - slack, 5 + passed));
+  EXPECT_EQ(REAL, last.time);
+  EXPECT_FALSE(meshClockIsLive(&last, REAL + passed - slack - 1, 5 + passed));
+  EXPECT_TRUE(meshClockIsLive(&last, REAL + passed, 5 + passed));
+  EXPECT_EQ(REAL + passed, last.time);
+}
+
+TEST(MeshClockLive, AServerThatWasWrongIsForgottenAfterSevenDays) {
+  MeshClockLive last = {};
+  meshClockIsLive(&last, REAL + 365 * 86400UL, 0);
+  EXPECT_FALSE(meshClockIsLive(&last, REAL + MESH_CLOCK_LIVE_KEPT_SECS, MESH_CLOCK_LIVE_KEPT_SECS));
+  EXPECT_TRUE(meshClockIsLive(&last, REAL + MESH_CLOCK_LIVE_KEPT_SECS + 1, MESH_CLOCK_LIVE_KEPT_SECS + 1));
+  EXPECT_EQ(REAL + MESH_CLOCK_LIVE_KEPT_SECS + 1, last.time);
 }
 
 TEST(MeshClockNtpAdvert, AServerTimeNotHeldAndOdd) {
