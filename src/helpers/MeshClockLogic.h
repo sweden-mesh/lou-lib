@@ -23,7 +23,9 @@
 // advert with an odd timestamp under MESH_CLOCK_NTP_LABEL instead (meshClockNtpAdvert). Feat2 is
 // not free for it: auto-scope's fingerprint is there, and companions read it. A node ahead of
 // that advert by more than MESH_CLOCK_BACK_SECS takes its time, at most once in
-// MESH_CLOCK_BACK_WINDOW_MS. Images before lou-24 read the second tag as no tag: they still take
+// MESH_CLOCK_BACK_WINDOW_MS. From lou-26 an advert with that tag counts only when it is not older
+// than the newest one heard since the start (meshClockIsLive): an old advert, shared by a companion
+// or recorded and sent again, has the tag as well. Images before lou-24 read the second tag as no tag: they still take
 // time from the even half of those adverts, and as they never make the second tag, nothing they
 // send can set a clock back.
 //
@@ -35,6 +37,8 @@
 #define MESH_CLOCK_STEP_SECS   120
 #define MESH_CLOCK_BACK_SECS   600
 #define MESH_CLOCK_FORWARD_SECS  600
+#define MESH_CLOCK_LIVE_SECS   600
+#define MESH_CLOCK_LIVE_KEPT_SECS  (7 * 86400UL)
 #define MESH_CLOCK_BACK_WINDOW_MS  (60UL * 60UL * 1000UL)
 
 #define MESH_CLOCK_TAG_INPUT   (sizeof(MESH_CLOCK_LABEL) - 1 + 32 + 32 + 4)
@@ -108,6 +112,26 @@ struct MeshClockBack {
 
 static inline bool meshClockBackDue(const MeshClockBack* back, uint32_t now_ms) {
   return !back->done || now_ms - back->at_ms >= MESH_CLOCK_BACK_WINDOW_MS;
+}
+
+// The newest time-server time heard since the start, owned by the caller; `at_s` is uptime.
+struct MeshClockLive {
+  uint32_t time;
+  uint32_t at_s;
+};
+
+// Whether a time-server time heard now is no older than that one with the time that passed since,
+// less ten minutes for its way here and a 64th for an uptime counter that runs fast. A newer one is
+// kept in its place. The first one counts, and the first after seven days: a server that was wrong,
+// and ahead, must not shut the right time out for longer.
+static inline bool meshClockIsLive(MeshClockLive* live, uint32_t time, uint32_t now_s) {
+  const uint32_t passed = now_s - live->at_s;
+  if (passed > MESH_CLOCK_LIVE_KEPT_SECS || time >= live->time + passed) {
+    live->time = time;
+    live->at_s = now_s;
+    return true;
+  }
+  return time + MESH_CLOCK_LIVE_SECS + passed / 64 >= live->time + passed;
 }
 
 static inline void meshClockBackTaken(MeshClockBack* back, uint32_t now_ms) {
