@@ -173,6 +173,29 @@ class Plans(unittest.TestCase):
                          | {("Heltec_v3_repeater", "ar"), ("RAK_4631_repeater", "base"), ("RAK_4631_repeater", "ar"), ("RAK_4631_repeater", "arrc")})
 
 
+class ObserverPlans(unittest.TestCase):
+    """The same plans in a made-up Observer base: known by its MQTT bridge, boards from build.sh list."""
+    def test_every_board_gets_asarrc_and_base(self):
+        board = "Heltec_v3_repeater_observer_mqtt"
+        with tempfile.TemporaryDirectory() as base:
+            for name, text in (("platformio.ini", ""), ("build.sh", f"echo {board}\necho RAK_4631_repeater\n"),
+                               ("src/helpers/bridges/MQTTBridge.h", ""),
+                               ("examples/simple_repeater/MyMesh.h", '#define FIRMWARE_VERSION   "v1.19.0"\n')):
+                os.makedirs(os.path.dirname(os.path.join(base, name)), exist_ok=True)
+                with open(os.path.join(base, name), "w", encoding="utf-8") as f:
+                    f.write(text)
+
+            def tool(*args):
+                r = subprocess.run(["bash", os.path.join(TOOLS, args[0]), *args[1:]], capture_output=True, text=True,
+                                   cwd=base, env=dict(os.environ, LOU_BASE=base))
+                self.assertEqual(r.returncode, 0, r.stderr)
+                return r.stdout
+            self.assertEqual([line.split()[:2] for line in tool("build-matrix.sh", "-n").splitlines()],
+                             [[board, "base"], [board, "asarrc"]])
+            self.assertEqual({(j["env"], j["combo"]) for j in json.loads(tool("ci-pr-plan.sh"))},
+                             {(board, "arrc"), (board, "base"), ("RAK_4631_repeater", "ar"), ("RAK_4631_repeater", "arrc")})
+
+
 def manifest_order(combos):
     return [c for c in manifest.FEATURE_TOKENS if c in combos]
 
