@@ -2,7 +2,7 @@
 // platformio.ini defines LOU_FLASH_JOURNAL and has the linker send these calls here:
 //   -Wl,--wrap=flash_cache_write -Wl,--wrap=flash_cache_flush -Wl,--wrap=flash_cache_read
 //   -Wl,--wrap=_ZN18InternalFileSystem5beginEv
-// and, with LOU_SECOND_COPY, for SecondCopy.h (lou-26, NRF-STORE-2), at the end of this file:
+// and, with LOU_SECOND_COPY, for SecondCopy.h (lou-25, NRF-STORE-2), at the end of this file:
 //   -Wl,--wrap=_ZN17Adafruit_LittleFS6formatEv
 #if defined(NRF52840_XXAA) && defined(LOU_FLASH_JOURNAL)
 
@@ -18,7 +18,7 @@
 #define STORE_END    0xF4000u
 #define EXTRA_FS     0xD4000u   // where the contacts' file system starts on boards that have one
 #define JOURNAL_AT   (EXTRA_FS - FLASH_JOURNAL_SIZE)
-// The contacts' own spare pages (lou-26, NRF-STORE-8), below the second copy of the key at 0xCD000. They are written with every
+// The contacts' own spare pages (lou-25, NRF-STORE-8), below the second copy of the key at 0xCD000. They are written with every
 // advert heard, so they wear out first, and must not take the key's protection with them.
 #define CONTACTS_JOURNAL_AT  (0xCD000u - FLASH_JOURNAL_SIZE)
 
@@ -224,7 +224,7 @@ struct Nrf52Store : SecondCopyStore {
   bool soundKey(const uint8_t* file) override { return secondCopyKeySound(ed25519_derive_pub, file); }
 };
 
-// Two pages of memory for as long as they are needed. Without them, or without the flash pages, it is as before lou-26.
+// Two pages of memory for as long as they are needed. Without them, or without the flash pages, it is as before lou-25.
 struct CopyAtWork {
   uint8_t* buf = roomForCopy() ? (uint8_t*)malloc(2 * FLASH_JOURNAL_PAGE) : NULL;
   Nrf52Store store{InternalFS};

@@ -1,4 +1,4 @@
-// The copy of key and settings outside the storage (src/helpers/SecondCopy.h, lou-26). Every row of the table in
+// The copy of key and settings outside the storage (src/helpers/SecondCopy.h, lou-25). Every row of the table in
 // second-copy.md, and a power cut at every step in the pages and in the storage: they share one count of operations.
 #include <gtest/gtest.h>
 #include <map>
@@ -130,7 +130,7 @@ static bool anywhere(World& w, const Str& key) {   // either page, unmasked by t
   }
   return false;
 }
-// A radio that has run lou-26 for a while: key 1, settings 1, both pages written.
+// A radio that has run lou-25 for a while: key 1, settings 1, both pages written.
 static World radio(int marks = 0) {
   World w;
   w.files["/_main.id"] = aKey(1);

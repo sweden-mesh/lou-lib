@@ -2,7 +2,7 @@
 #include <stdint.h>
 #include <string.h>
 
-// A list that is written again keeps its old version until the new one is whole (lou-26, NRF-STORE-8).
+// A list that is written again keeps its old version until the new one is whole (lou-25, NRF-STORE-8).
 //
 // littlefs writes a changed file to new blocks and points at them when the file is closed. A file that is opened and cut to
 // nothing therefore still has its old contents after a power cut, but a file that is removed first does not, and that is what the core's

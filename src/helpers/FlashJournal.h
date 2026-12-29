@@ -25,7 +25,7 @@
 //
 // Older firmware does not read the log. After a power cut, the firmware that wrote it must start once
 // before older firmware is flashed: else a later return puts an old page back. For the contacts' log that is
-// lou-26, since lou-25 has only the other one.
+// lou-25.
 //
 // Pure; pinned by test/test_flash_journal. The nRF52 side is FlashJournalNrf52.cpp.
 

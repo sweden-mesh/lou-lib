@@ -1,4 +1,4 @@
-// Old copies of the private key are found in the flash and written over (src/helpers/OldKeyCopy.h, lou-26).
+// Old copies of the private key are found in the flash and written over (src/helpers/OldKeyCopy.h, lou-25).
 #include <gtest/gtest.h>
 #include <algorithm>
 #include <vector>

@@ -1,7 +1,7 @@
 #pragma once
 #include <stdint.h>
 
-// Where the firmware tells SecondCopy.h what happens to the key and the settings (lou-26, NRF-STORE-2). They do
+// Where the firmware tells SecondCopy.h what happens to the key and the settings (lou-25, NRF-STORE-2). They do
 // nothing on other chips. IdentityStore calls the first three, for every role. A format of the storage and its opening at the start are caught by the linker instead.
 #if defined(NRF52840_XXAA) && defined(LOU_FLASH_JOURNAL) && defined(LOU_SECOND_COPY)
 

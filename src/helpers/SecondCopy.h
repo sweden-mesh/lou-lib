@@ -1,7 +1,7 @@
 #pragma once
 #include "FlashJournal.h"
 
-// A copy of the radio's key and settings outside the storage that can be erased (lou-26, NRF-STORE-2).
+// A copy of the radio's key and settings outside the storage that can be erased (lou-25, NRF-STORE-2).
 //
 // When the nRF52 core can't open its file system it erases all of it, the key included. Two flash pages below
 // FlashJournal's hold a copy each, written in turn, so a power cut while one is written leaves the other.

@@ -1,5 +1,5 @@
 #pragma once
-// Old copies of the radio's private key in the nRF52's second file system (lou-26, NRF-STORE-6).
+// Old copies of the radio's private key in the nRF52's second file system (lou-25, NRF-STORE-6).
 //
 // Some companions once kept /_main.id there. Moving it back removes the file, but a removed file's bytes
 // stay in the flash until its block is used again, and the bootloader shows that area as CURRENT.UF2.

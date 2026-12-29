@@ -23,7 +23,7 @@
 // advert with an odd timestamp under MESH_CLOCK_NTP_LABEL instead (meshClockNtpAdvert). Feat2 is
 // not free for it: auto-scope's fingerprint is there, and companions read it. A node ahead of
 // that advert by more than MESH_CLOCK_BACK_SECS takes its time, at most once in
-// MESH_CLOCK_BACK_WINDOW_MS. From lou-26 an advert with that tag counts only when it is not older
+// MESH_CLOCK_BACK_WINDOW_MS. From lou-25 an advert with that tag counts only when it is not older
 // than the newest one heard since the start (meshClockIsLive): an old advert, shared by a companion
 // or recorded and sent again, has the tag as well. Images before lou-24 read the second tag as no tag: they still take
 // time from the even half of those adverts, and as they never make the second tag, nothing they
