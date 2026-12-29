@@ -109,7 +109,7 @@ TEST(AutoScopeAdvert, ZeroFingerprintIsSentAsOne) {
 }
 
 TEST(AutoScopeAdvert, ParserKeepsTheNameWholeAndReadsTheFingerprint) {
-  const char* name = "SE-JKG-Hovslatt";
+  const char* name = "SE-JKG-Kvarnbyn";
   uint16_t fp = AutoScope::fingerprint(KEY_SE);
   AdvertDataBuilder builder(ADV_TYPE_REPEATER, name, 57.78, 14.16);
   builder.setFeat2(fp);
@@ -136,7 +136,7 @@ TEST(AutoScopeAdvert, NoDeclarationSendsNoField) {
 }
 
 TEST(AutoScopeAdvert, LongNameIsCutToTheRoomLeft) {
-  const char* name = "SE-JKG-Lekeryd-Repeater-XYZ";   // 27 bytes
+  const char* name = "SE-JKG-Lillsjo-Repeater-XYZ";   // 27 bytes
   AdvertDataBuilder builder(ADV_TYPE_REPEATER, name, 57.78, 14.16);
   builder.setFeat2(0x05b3);
   uint8_t app_data[MAX_ADVERT_DATA_SIZE];
