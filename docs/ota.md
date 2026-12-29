@@ -252,14 +252,12 @@ What a board can show and this host cannot (L24-6, L24-7):
 takes updates from the channel it was flashed from. ar-11..13 images ask
 `the-louie/MeshCore-observer` and are never moved (TODO 22a ruling 3).
 
-**Today's field channel is the old repository.** From lou-14 to lou-23 the channel is the GitHub
+**The old repository's channel.** An image from lou-14 to lou-23 asks the GitHub
 releases of `sweden-mesh/MeshCore-lou`
 (`https://github.com/sweden-mesh/MeshCore-lou/releases/latest/download/<variant>.json`);
-GitHub redirects `latest/download` to the asset, and the node follows it over TLS. Every node in
-the field polls it, and it stays the channel until the first release from the new repositories,
-which waits for the operator's go.
+GitHub redirects `latest/download` to the asset, and the node follows it over TLS.
 
-**Images built from the new repositories bake their own repository** (`LOU_OTA_REPO` in each
+**From lou-24 an image bakes its own repository** (`LOU_OTA_REPO` in each
 base's `build.sh`):
 
 | base | prod channel | beta channel |

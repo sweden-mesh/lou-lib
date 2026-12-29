@@ -147,9 +147,9 @@ Full detail, including the wire format and every refusal code, is in
 ## Auto-reply: turning it on — three steps
 
 **1. Flash a repeater with this firmware.** Get the file for your board from the
-[firmware page](https://sweden-mesh.github.io/firmware/). The files themselves are on the
-[Releases](https://github.com/sweden-mesh/MeshCore-lou/releases) page of the old repository,
-MeshCore-lou, until the first release from the new repositories ([README.md](README.md)).
+[firmware page](https://sweden-mesh.github.io/firmware/). The files themselves are on the releases
+pages of [MeshCore-lou-observer](https://github.com/sweden-mesh/MeshCore-lou-observer/releases) and
+[MeshCore-lou-core](https://github.com/sweden-mesh/MeshCore-lou-core/releases) (without Wi-Fi).
 
 * **Upgrading a node you already run?** Use the plain `….bin` at offset `0x10000` — it keeps
   your settings, node identity, MQTT slots and WiFi credentials.

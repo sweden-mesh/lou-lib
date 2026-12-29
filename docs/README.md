@@ -19,13 +19,11 @@ right file for your board.
 
 Board counts are the build plans' (`test/data/build-matrix-*.txt` in each base) at lou-24rc5.
 
-**Where the releases are today.** Up to lou-23 every release was published in the old
-repository, [MeshCore-lou](https://github.com/sweden-mesh/MeshCore-lou/releases), and every
-Observer node in the field polls that repository for updates. It stays the field's channel
-until the first release from the new repositories, which waits for the operator's go. From then
-on each new release is published in its own repository, and MeshCore-lou gets pointer releases
-that move the Observer nodes to MeshCore-lou-observer on their next update ([ota.md](ota.md),
-"The channel"). The old branches there (`fork/core`, `fork/observer`) are frozen; old links to
+**Where the releases are.** From lou-24 (29 December 2026) each base publishes in its own repository.
+Up to lou-23 they were published in the old one,
+[MeshCore-lou](https://github.com/sweden-mesh/MeshCore-lou/releases), and an Observer node on lou-23
+or older still asks it for updates. It gets pointer releases there, which move the node to
+MeshCore-lou-observer on its next update ([ota.md](ota.md), "The channel"). The old branches there (`fork/core`, `fork/observer`) are frozen; old links to
 them keep working.
 
 ## Pages
