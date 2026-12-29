@@ -112,7 +112,8 @@ server has answered makes the tag of each advert whose timestamp is odd under `m
 instead. A node more than ten minutes ahead of such an advert takes its time, at most once an
 hour. An old advert that is shared or sent again has the tag too, so from lou-26 a node leaves out
 one that is older than the newest it has heard, by more than ten minutes and a 64th of the time since
-then. The first advert after a start always counts, and so does the first after seven days. An advert with the plain tag never sets a clock back. Nor does it move a set clock forward
+then. The first advert after a start always
+counts, and so does the first that comes more than seven days after that newest one. An advert with the plain tag never sets a clock back. Nor does it move a set clock forward
 by more than ten minutes (L24-17): only the time-server tag does, so one owner node that runs fast
 no longer carries the others with it; a clock never set still takes either tag. Images before
 lou-24 do not know the second tag: they take time from the other half of those adverts, and never
