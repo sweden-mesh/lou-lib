@@ -9,6 +9,8 @@ the one place that says which images such a board gets and what each leaves out 
 
 The table is checked each time it is read: a combination or a part nobody knows, a part the
 combination does not have, or one that goes with another left out but is not named, is refused.
+Every board also has the image without the three features, base: a line for it is needed only
+when it leaves parts out.
 BOARD_IMAGES names another table (/dev/null: every image with everything in it, for a sweep).
 Exit 0, 1 with each problem of `check`, 2 for a table that is wrong.
 """
@@ -66,6 +68,8 @@ def parse(text):
             if p not in parts and (not PARTS[p][0] or has(combo, PARTS[p][0])):
                 raise ValueError(f"line {n}: {p} goes with upkeep and must be named")
         boards[board][combo] = parts
+    for combos in boards.values():
+        combos.setdefault("base", ())   # every board has it, whole unless a line says otherwise
     return boards
 
 

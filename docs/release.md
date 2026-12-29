@@ -215,7 +215,8 @@ Build one candidate in each repository. CI builds; it never signs, tags or publi
 
 ### The list of combinations: `firmware-combinations.json`
 
-Most boards have one repeater image, `asarrc`. A board that image does not fit has every combination
+Most boards have two repeater images: `asarrc`, and from lou-25 `base`, without the three features
+(operator 2026-12-29). A board that `asarrc` does not fit has `base` and every combination
 that fits, some of them with a part left out (operator 2026-12-23). `tools/board-images.txt` is the
 one source: the build plan, the pull request check, the refusal above and this file are all made from
 it. `release-candidate.sh` writes the file into the out directory, so it is an asset of each release
@@ -227,6 +228,7 @@ from lou-24, beside `firmware-index.json`:
  "release": "v1.19.0-lou-25",
  "parts": {"at": "at, a remote command held until a set time", "…": "…"},
  "images": [
+  {"board": "RAK_4631_repeater", "features": "base", "leftOut": []},
   {"board": "RAK_4631_repeater", "features": "asarrc", "leftOut": []},
   {"board": "wio-e5_repeater", "features": "asrc", "leftOut": ["get-config", "filter", "at", "ladder"]}
  ],
@@ -236,7 +238,7 @@ from lou-24, beside `firmware-index.json`:
 }
 ```
 
-- `images`: one row per board and combination in the release, by board and then in the order `as`,
+- `images`: one row per board and combination in the release, by board and then in the order `base`, `as`,
   `ar`, `rc`, `asar`, `asrc`, `arrc`, `asarrc`. A combination with no row does not fit that board,
   or fits only without the battery cut-off.
   `board` and `features` are those of `firmware-index.json`, which has the files. Companion images are

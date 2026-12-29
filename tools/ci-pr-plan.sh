@@ -4,6 +4,7 @@
 # Observer board has one image from lou-21, the full one (arrc).
 # The Observer has no nRF52 Observer env, so there the nRF52 builds are upstream's plain
 # repeater, with auto-reply and with both features, remote command then mesh only.
+# Each base also builds one image without the three features.
 # Core adds the boards with the least flash to spare, every image tools/board-images.txt gives
 # them, so a change that no longer fits is caught here and not in the release build (L24-79). One
 # job builds all the images of such a board in turn.
@@ -16,10 +17,12 @@ TOOLS="$(cd "$(dirname "$0")" && pwd)"
 cd "${LOU_BASE:-.}"
 if [ -f src/helpers/bridges/MQTTBridge.h ]; then
   rows="Heltec_v3_repeater_observer_mqtt arrc
+Heltec_v3_repeater_observer_mqtt base
 RAK_4631_repeater ar
 RAK_4631_repeater arrc"
 else
   rows="Heltec_v3_repeater ar
+RAK_4631_repeater base
 RAK_4631_repeater ar
 RAK_4631_repeater arrc
 $(python3 "$TOOLS/board_images.py" flags | awk '!($1 in c) {order[++n] = $1} {c[$1] = c[$1] " " $2}

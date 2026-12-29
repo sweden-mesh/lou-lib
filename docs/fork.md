@@ -3,7 +3,9 @@
 This fork adds three features to MeshCore's repeater. Each is chosen when an image is built, and
 any combination of them builds from the same tree. From lou-22 every board is released as one
 image with all three, `asarrc`, where it fits (operator 2026-12-02); in it each feature is off
-until a setting switches it on.
+until a setting switches it on. From lou-25 every board also has one image without the three,
+`base` (operator 2026-12-29): MeshCore or the Observer with this fork's upkeep, storage protection
+and corrections, for an owner who wants nothing more.
 
 | code | switch | feature | docs |
 |---|---|---|---|
@@ -19,6 +21,8 @@ What each release builds:
 | core MeshCore ([MeshCore-lou-core](https://github.com/sweden-mesh/MeshCore-lou-core)) | 91 boards (the base's `scripts/boards-core.txt` without the seven below) | `ar`, `rc`, `arrc` | `ar`, `rc`, `arrc` | `asarrc` |
 | core MeshCore | the 3 ESP32-C3 boards: Xiao C3, Tenstar C3 with sx1262 and with sx1268 | `ar`, `rc`, `arrc` | the same | `asarrc`, which does not fit; from lou-24 as below |
 | core MeshCore | the 4 STM32WLE5 boards: RAK3x72, Tiny Relay, Wio-E5, Wio-E5 mini | `ar`, `rc`, `arrc` (not the Wio-E5 mini) | the same | `asar` and `asrc` (the Wio-E5 mini `asar` only); from lou-24 as below |
+
+From lou-25 each board in the table also gets `base`.
 
 From lou-24 a board that `asarrc` does not fit gets every combination that does, but for the Tenstar
 C3 sx1262's `arrc` (operator 2026-12-23) and the Wio-E5 mini's `asrc`, which only fit
@@ -102,8 +106,8 @@ that has none of its features.
 The switches are passed by the build script, never written into a variant's
 `platformio.ini`, so every board builds every combination unchanged.
 `tools/build-matrix.sh`, run in a base through its `tools/lou-tool.sh`, builds what that base
-releases (`asarrc` for the 33 Observer boards in MeshCore-lou-observer and MeshCore-lou-gdpr,
-`asarrc` × `scripts/boards-core.txt` in MeshCore-lou-core, with the combinations of `tools/board-images.txt`
+releases (`asarrc` and `base` for the 33 Observer boards in MeshCore-lou-observer and MeshCore-lou-gdpr,
+both × `scripts/boards-core.txt` in MeshCore-lou-core, with the combinations of `tools/board-images.txt`
 for the boards in it),
 or the combinations and boards named with `-c` and `-b`:
 
@@ -222,8 +226,8 @@ An image that reaches into it does without. The base's `platformio.ini` turns it
 - A save takes about twice as long, because each page is written twice.
 - The second file system, with contacts, channels and the channels' keys, is covered from lou-25 where it lies in the chip's own flash
   (from 0xD4000), with 20 KB of spare places of its own below 0xCD000. A list also keeps its old version until the new one is whole
-  (`src/helpers/KeepOldFile.h`), on a separate chip too. Both need room side by side: up to 240 contacts, before and after the change.
-  With more, a power cut during a save can still cost the list.
+  (`src/helpers/KeepOldFile.h`), on a separate chip too. Contacts lie in files of 50, saved one at a time, so a full list of 350 is
+  covered too. After a power cut some of those files can be the new ones and some the old: a contact is then old or new, never lost.
 - If the flash refuses to store the spare copy or its note (worn out, after the core's 20 tries), that one save
   goes through without protection.
 - After a power cut, let this firmware start once before you flash an older one. The older one does not

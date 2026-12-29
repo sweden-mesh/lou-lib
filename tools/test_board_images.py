@@ -38,7 +38,13 @@ class Table(unittest.TestCase):
                 bi.parse(text)
 
     def test_comments_and_order(self):
-        self.assertEqual(bi.parse("# x\nA as  # y\n\nA rc at filter\n"), {"A": {"as": (), "rc": ("at", "filter")}})
+        self.assertEqual(bi.parse("# x\nA as  # y\n\nA rc at filter\n"), {"A": {"as": (), "rc": ("at", "filter"), "base": ()}})
+
+    def test_every_listed_board_has_base_and_a_line_can_cut_it(self):
+        self.assertTrue(all(TABLE[b]["base"] == () for b in TABLE))
+        self.assertEqual(bi.parse("A as\nA base filter\n")["A"]["base"], ("filter",))
+        with self.assertRaisesRegex(ValueError, "base has no ladder"):
+            bi.parse("A base ladder")
 
     def test_the_flags_are_the_sources_own(self):
         # as Fork.h, MqttControl.h, AutoReplyHooks.cpp and GetConfigHooks.cpp of the bases name them
@@ -61,6 +67,7 @@ class Table(unittest.TestCase):
             else:
                 most = {"as": set(), "ar": set(), "rc": {"get-config", "filter"}, "asar": set(),
                         "asrc": {"get-config", "filter", "ladder"}}
+            most["base"] = set()
             self.assertEqual({c: set(p) for c, p in TABLE[b].items()}, most, b)
 
     def test_every_split_image_has_upkeep(self):
@@ -104,8 +111,8 @@ class Plans(unittest.TestCase):
         self.assertEqual(len(got), len(rows), "an image planned twice")
         return got
 
-    def test_every_listed_image_and_asarrc_for_every_other_board(self):
-        want = {(b, c) for b in TABLE for c in TABLE[b]} | {(b, "asarrc") for b in OTHERS}
+    def test_every_listed_image_and_asarrc_and_base_for_every_other_board(self):
+        want = {(b, c) for b in TABLE for c in TABLE[b]} | {(b, c) for b in OTHERS for c in ("asarrc", "base")}
         self.assertEqual(set(self.plan()), want)
 
     def test_each_image_leaves_out_what_its_line_says(self):
@@ -134,7 +141,8 @@ class Plans(unittest.TestCase):
         self.assertEqual(self.tool("build-matrix.sh", "-n", "-b", "Xiao_C3_repeater", "-c", "asarrc").returncode, 2)
 
     def test_another_table(self):
-        self.assertEqual(set(self.plan(BOARD_IMAGES="/dev/null")), {(b, "asarrc") for b in [*OTHERS, *TABLE]})
+        self.assertEqual(set(self.plan(BOARD_IMAGES="/dev/null")), 
+                         {(b, c) for b in [*OTHERS, *TABLE] for c in ("asarrc", "base")})
         bad = os.path.join(self.base, "bad.txt")
         self.write("bad.txt", "Xiao_C3_repeater as nothing\n")
         r = self.tool("build-matrix.sh", "-n", BOARD_IMAGES=bad)
@@ -151,7 +159,7 @@ class Plans(unittest.TestCase):
             self.assertEqual(got, sorted(k for k in self.plan() if not boards or k[0] in boards.split()))
 
     def test_named_boards_from_a_checkout(self):
-        # Station G2 has asarrc only, the C3 has no asarrc: both are boards of the base
+        # Station G2 has asarrc and base, the C3 has no asarrc: both are boards of the base
         r = self.tool("ci-plan.sh", self.base, self.base, BOARDS="Xiao_C3_repeater Station_G2_repeater", COMPANION="0")
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual({j["env"]: j["combo"].split() for j in json.loads(r.stdout) if j["base"] == "core"},
@@ -162,7 +170,7 @@ class Plans(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         got = {(j["env"], c) for j in json.loads(r.stdout) for c in j["combo"].split()}
         self.assertEqual(got, {(b, c) for b in TABLE for c in TABLE[b]}
-                         | {("Heltec_v3_repeater", "ar"), ("RAK_4631_repeater", "ar"), ("RAK_4631_repeater", "arrc")})
+                         | {("Heltec_v3_repeater", "ar"), ("RAK_4631_repeater", "base"), ("RAK_4631_repeater", "ar"), ("RAK_4631_repeater", "arrc")})
 
 
 def manifest_order(combos):
@@ -209,6 +217,13 @@ class Release(unittest.TestCase):
         rc, out = self.check()
         self.assertEqual(rc, 1)
         self.assertIn("Xiao_C3_repeater: no rc image", out)
+
+    def test_a_listed_board_without_its_base_image_stops_the_release(self):
+        for c in TABLE["Xiao_C3_repeater"]:
+            if c != "base":
+                self.put("Xiao_C3_repeater", c)
+        rc, out = self.check()
+        self.assertEqual((rc, out.strip()), (1, "Xiao_C3_repeater: no base image, and tools/board-images.txt says it gets one"))
 
     def test_the_list(self):
         self.put("RAK_4631_repeater", "asarrc")

@@ -1,6 +1,7 @@
 # The repeater boards that get other images than one asarrc with everything in it, and what each of
 # their images leaves out. A board that is not here gets asarrc, whole. A board that is here gets
-# the combinations of its lines and no other. Read by board_images.py, for the build plan, the pull
+# the combinations of its lines and no other. Every board also gets base, the image without the
+# three features; it needs a line only if it has to leave parts out. Read by board_images.py, for the build plan, the pull
 # request check, the release and its firmware-combinations.json (docs/release.md).
 #
 #   <board>  <combination>  [<part left out> ...]

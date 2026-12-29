@@ -12,9 +12,10 @@
 #       makes one), the ESP32 companions are built against lou's core, which has the chip's
 #       power management compiled in; without it they are built against the stock core, where
 #       the cpu and light power switches change nothing.
-#   -c  combinations, the codes as/ar/rc run together in that order. Default (lou-22, operator
-#       2026-12-02): asarrc, the one full image a board gets (each feature is off until a setting
-#       switches it on). A board that image does not fit gets every combination that does
+#   -c  combinations, the codes as/ar/rc run together in that order, or base for none of them.
+#       Default (lou-22, operator 2026-12-02): asarrc, the one full image a board gets (each
+#       feature is off until a setting switches it on), and from lou-25 base beside it (operator
+#       2026-12-29). A board that image does not fit gets every combination that does
 #       (operator 2026-12-23): tools/board-images.txt says which, and which parts each is built
 #       without. Such a board gets no other combination, with -c either. rc without the Observer
 #       is mesh only.
@@ -84,16 +85,16 @@ done <<< "$rows"
 DEFAULT_COMBOS=0
 if [ -z "$COMBOS" ]; then
   DEFAULT_COMBOS=1
-  if [ "$BASE" = observer ]; then COMBOS="asarrc"; else COMBOS="asarrc as ar rc asar asrc arrc"; fi
+  if [ "$BASE" = observer ]; then COMBOS="base asarrc"; else COMBOS="base asarrc as ar rc asar asrc arrc"; fi
 fi
 # Is this image one to build? A listed board has the combinations of its lines and no other, with
-# -c too; any other board has asarrc, or what -c names.
+# -c too; any other board has asarrc and base, or what -c names.
 planned() {
   [ "$KIND" = repeater ] || return 0
   if [ -n "${LISTED[$1]:-}" ]; then
     case "${LISTED[$1]} " in *" $2 "*) return 0 ;; *) return 1 ;; esac
   fi
-  [ $DEFAULT_COMBOS -eq 0 ] || [ "$2" = asarrc ]
+  [ $DEFAULT_COMBOS -eq 0 ] || [ "$2" = asarrc ] || [ "$2" = base ]
 }
 if [ -z "$BOARDS" ]; then
   if [ "$BASE" = observer ]; then
