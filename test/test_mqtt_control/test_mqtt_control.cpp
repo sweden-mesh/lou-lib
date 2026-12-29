@@ -1088,6 +1088,9 @@ TEST(Denylist, OtaCheckAndOtaUpdateAreAdmittedBareOnly) {
   EXPECT_FALSE(allowed("ota updatex"));
   EXPECT_FALSE(allowed("ota"));
   EXPECT_FALSE(allowed("ota branch dev"));
+  EXPECT_FALSE(allowed("ota switch base"));   // it would end the very road it came by
+  EXPECT_FALSE(allowed("ota switch full"));
+  EXPECT_FALSE(mqttCtrlMeshCommandAllowed("ota switch base", 15, true));
 }
 
 TEST(Denylist, TheForwardingFilterTravels) {

@@ -10,6 +10,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+#include "ForkArrival.h"
 
 // A board without PSRAM running two TLS sessions has no room for a third handshake (40-50 KB,
 // one 16 KiB record buffer) nor, once fragmented, for the 24 KiB task stack: in the field
@@ -36,6 +37,54 @@ static inline const char* otaUpdateModeRefusal(bool image_pending) {
 #define OTA_UM_TRIGGER_SPENT 0x55504400u
 #define OTA_UM_TRIGGER_ENDED 0x55504445u   // the update mode wrote its result before it restarted
 #define OTA_UM_CHANNEL_MAX   7
+
+// `ota switch base|full` (LOU-BASE-5): the bit beside the channel (0-3) that asks for this
+// board's other image. An Observer board has two: base, and the full one with every feature.
+#define OTA_UM_SWITCH      0x04
+#define OTA_UM_BASE        "base"
+#define OTA_UM_FULL        "asarrc"
+
+static inline uint8_t otaUmChannelOf(uint8_t requested) { return requested & (OTA_UM_SWITCH - 1); }
+
+// The image a switch from one of own_token leads to.
+static inline const char* otaSwitchTarget(const char* own_token) {
+  return own_token != NULL && strcmp(own_token, OTA_UM_BASE) == 0 ? OTA_UM_FULL : OTA_UM_BASE;
+}
+
+// own_variant (`<env>-<own token>`) with the target's token instead, the name its manifest has.
+// False, and nothing to ask for, when it does not end in the own token or does not fit.
+static inline bool otaSwitchVariant(const char* own_variant, const char* own_token,
+                                    char* out, size_t out_size) {
+  if (out == NULL || out_size == 0) return false;
+  out[0] = 0;
+  if (own_variant == NULL || own_token == NULL || !own_token[0]) return false;
+  const size_t lv = strlen(own_variant), lt = strlen(own_token);
+  if (lv < lt + 2 || own_variant[lv - lt - 1] != '-' || strcmp(own_variant + lv - lt, own_token) != 0) return false;
+  const int n = snprintf(out, out_size, "%.*s%s", (int)(lv - lt), own_variant, otaSwitchTarget(own_token));
+  if (n > 0 && (size_t)n < out_size) return true;
+  out[0] = 0;
+  return false;
+}
+
+// What `ota switch <arg>` answers. True when the switch is to be made. plane_on: signed commands
+// are answered now, and end with base.
+static inline bool otaSwitchAsk(const char* arg, const char* own_token, bool plane_on, char* reply, size_t size) {
+  const bool base = arg != NULL && strcmp(arg, "base") == 0, full = arg != NULL && strcmp(arg, "full") == 0;
+  if (!base && !full) {
+    snprintf(reply, size, "ERR: usage ota switch base|full (without or with auto-reply, remote control, auto-scope)");
+    return false;
+  }
+  const bool own_base = strcmp(otaSwitchTarget(own_token), OTA_UM_FULL) == 0;
+  if (base == own_base) {
+    snprintf(reply, size, "OK: this node already runs %s; nothing changed", own_base ? "base" : "an image with features");
+    return false;
+  }
+  snprintf(reply, size, "Switching to %s: rebooting into update mode (~1 min offline). %s", base ? "base" : "full",
+           full ? "Auto-reply and remote control start off."
+                : plane_on ? "Remote control ends with it; back only over USB or an admin login."
+                           : "Check 'get ota' and 'ver' after.");
+  return true;
+}
 
 struct OtaUmTrigger {
   uint32_t magic;
@@ -232,6 +281,10 @@ static inline bool otaUmSameBuild(const char* running, const char* tried) {
   const char* b = strrchr(tried, '-');
   if (a == NULL || b == NULL) return false;
   a++; b++;
+  // Both images of a board carry one commit hash, so after a switch their features tell them apart.
+  char ra[FORK_ARRIVAL_TOKEN_MAX], rb[FORK_ARRIVAL_TOKEN_MAX];
+  if (forkFeaturesOfVersion(running, ra, sizeof(ra)) && forkFeaturesOfVersion(tried, rb, sizeof(rb)) &&
+      strcmp(ra, rb) != 0) return false;
   size_t la = strlen(a), lb = strlen(b);
   size_t m = la < lb ? la : lb;
   return m >= 7 && strncmp(a, b, m) == 0;

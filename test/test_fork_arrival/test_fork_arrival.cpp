@@ -73,6 +73,8 @@ static const char* V21 = "esp32s3-v1.18.0-lou-21-arrc-1a2b3c4d";
 // ---- the marker: written by the old image, from lou-21 --------------------------------
 
 TEST(ForkArrivalMarker, IsLeftOnlyForAnUpdateWithAFeatureTheRunningImageLacks) {
+  EXPECT_TRUE(forkArrivalMarkerWanted("base", "esp32s3-v1.19.0-lou-25rc1-asarrc-1a2b3c4d"));    // a candidate leaves it too
+  EXPECT_FALSE(forkArrivalMarkerWanted("asarrc", "esp32s3-v1.19.0-lou-25rc1-base-1a2b3c4d"));
   EXPECT_TRUE(forkArrivalMarkerWanted("ar", V21));
   EXPECT_TRUE(forkArrivalMarkerWanted("rc", V21));
   EXPECT_FALSE(forkArrivalMarkerWanted("arrc", V21));

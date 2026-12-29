@@ -91,6 +91,30 @@ update name (`<env>-<features>`) out of the other slot. With neither, nothing is
 cable flash, a later start, a new node. Whichever image starts next removes the marker, so
 after a rollback the old image finds its own features in it and switches nothing.
 
+### `base` and the full image: `ota switch`
+
+From lou-25 an Observer board has two images: `asarrc`, with everything, and `base`, without
+auto-reply, remote control and auto-scope. `ota update` stays with the image the node has. No
+alias leads from one to the other, so a node never gains or loses a feature by an update.
+Changing is a command of its own (`otaSwitchAsk`, `otaSwitchVariant`, `test_ota_auto`):
+
+```
+ota switch base   -> Switching to base: rebooting into update mode (~1 min offline). ...
+ota switch full   -> Switching to full: rebooting into update mode (~1 min offline). ...
+```
+
+- It takes the other image from the node's own channel (`ota branch`), by that image's own signed
+  manifest. The same release is enough, and an older one is refused. The mirror is not asked.
+- It works on the serial console and from a mesh admin login. A signed remote command can't do
+  it: `base` has no remote control, so the node could not be called back.
+- Settings are kept. On the way to `full`, auto-reply and remote control start switched off, as
+  above. Auto-scope comes back the way it was left.
+- In `base` the MQTT slot named `mccontrol` is an ordinary slot, and stays connected until the
+  owner clears it.
+- The new image must prove itself like any other. `get ota` says how it went. If the old image
+  came back, run the command again.
+- An image from before lou-25 does not have the command. Update it first.
+
 `tools/manifest.py unsigned` writes a manifest without `file`, `sig` and `sig2` where the
 images are built (`build-matrix.sh`, CI), and `tools/manifest.py alias` writes the two
 aliases from an `arrc` image's unsigned manifest. `tools/manifest.py sign` adds the

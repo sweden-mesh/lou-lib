@@ -38,7 +38,7 @@ static inline bool transmitBudgetRestartCommand(const char* command) {
   if (command == NULL) return false;
   while (*command == ' ') command++;
   return memcmp(command, "reboot", 6) == 0 || memcmp(command, "clkreboot", 9) == 0 ||
-         memcmp(command, "ota update", 10) == 0;
+         memcmp(command, "ota update", 10) == 0 || memcmp(command, "ota switch", 10) == 0;
 }
 
 struct TransmitBudgetWriter {

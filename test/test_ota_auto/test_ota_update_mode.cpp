@@ -202,6 +202,70 @@ TEST(OtaUpdateMode, TheOwnersLine) {
   EXPECT_EQ(0, otaUmResultFormat(current, running, NULL, 10));
 }
 
+TEST(OtaSwitch, TheManifestOfTheOtherImage) {
+  char v[96];
+  EXPECT_TRUE(otaSwitchVariant("Heltec_v3_repeater_observer_mqtt-asarrc", "asarrc", v, sizeof(v)));
+  EXPECT_STREQ("Heltec_v3_repeater_observer_mqtt-base", v);
+  EXPECT_TRUE(otaSwitchVariant("Heltec_v3_repeater_observer_mqtt-base", "base", v, sizeof(v)));
+  EXPECT_STREQ("Heltec_v3_repeater_observer_mqtt-asarrc", v);
+  EXPECT_TRUE(otaSwitchVariant("my-board_observer_mqtt-ar", "ar", v, sizeof(v)));   // an older single image
+  EXPECT_STREQ("my-board_observer_mqtt-base", v);
+}
+
+TEST(OtaSwitch, NoNameIsGuessed) {
+  char v[96] = "x";
+  EXPECT_FALSE(otaSwitchVariant("B_observer_mqtt-asarrc", "rc", v, sizeof(v)));   // ends in it, is not it
+  EXPECT_STREQ("", v);
+  EXPECT_FALSE(otaSwitchVariant("B_observer_mqtt-asarrc", "base", v, sizeof(v)));
+  EXPECT_FALSE(otaSwitchVariant("-base", "base", v, sizeof(v)));
+  EXPECT_FALSE(otaSwitchVariant("base", "base", v, sizeof(v)));
+  EXPECT_FALSE(otaSwitchVariant("B-", "", v, sizeof(v)));
+  EXPECT_FALSE(otaSwitchVariant(NULL, "base", v, sizeof(v)));
+  EXPECT_FALSE(otaSwitchVariant("B-base", NULL, v, sizeof(v)));
+  EXPECT_FALSE(otaSwitchVariant("B-base", "base", NULL, 8));
+  char exact[9], small[8];                                                        // "B-asarrc" and its NUL
+  EXPECT_TRUE(otaSwitchVariant("B-base", "base", exact, sizeof(exact)));
+  EXPECT_FALSE(otaSwitchVariant("B-base", "base", small, sizeof(small)));
+  EXPECT_STREQ("", small);
+}
+
+TEST(OtaSwitch, TheRequestTravelsBesideEveryChannel) {
+  for (uint8_t ch = 0; ch < 4; ch++) for (uint8_t sw : {(uint8_t)0, (uint8_t)OTA_UM_SWITCH}) {
+    OtaUmTrigger t = {}; t = otaUmTriggerArm(t, ch | sw);
+    uint8_t got = 0xFF, n = 0;
+    ASSERT_TRUE(otaUmTriggerTake(&t, true, &got, &n));
+    EXPECT_EQ(ch, otaUmChannelOf(got));
+    EXPECT_EQ(sw, got & OTA_UM_SWITCH);
+  }
+}
+
+TEST(OtaSwitch, OnlyTheOtherImageIsTaken) {
+  char r[160];
+  EXPECT_TRUE(otaSwitchAsk("base", "asarrc", false, r, sizeof(r)));
+  EXPECT_EQ(nullptr, strstr(r, "Remote control ends"));
+  EXPECT_TRUE(otaSwitchAsk("base", "asarrc", true, r, sizeof(r)));
+  EXPECT_NE(nullptr, strstr(r, "Remote control ends"));       // the owner is about to lose that road
+  EXPECT_LT(strlen(r), sizeof(r) - 1);
+  EXPECT_TRUE(otaSwitchAsk("full", "base", false, r, sizeof(r)));
+  EXPECT_NE(nullptr, strstr(r, "start off"));
+  EXPECT_FALSE(otaSwitchAsk("full", "asarrc", false, r, sizeof(r)));
+  EXPECT_STREQ("OK: this node already runs an image with features; nothing changed", r);
+  EXPECT_FALSE(otaSwitchAsk("base", "base", false, r, sizeof(r)));
+  EXPECT_STREQ("OK: this node already runs base; nothing changed", r);
+  for (const char* bad : {"", "asarrc", "basex", "base now", "BASE", "gdpr"}) {
+    EXPECT_FALSE(otaSwitchAsk(bad, "asarrc", false, r, sizeof(r)));
+    EXPECT_NE(nullptr, strstr(r, "ERR: usage"));
+  }
+  EXPECT_FALSE(otaSwitchAsk(NULL, "asarrc", false, r, sizeof(r)));
+}
+
+TEST(OtaSwitch, ASwitchThatCameBackIsSaidThoughTheHashIsTheSame) {
+  EXPECT_FALSE(otaUmSameBuild("esp32s3-v1.19.0-lou-25-asarrc-observer-1a2b3c4d", "esp32s3-v1.19.0-lou-25-base-1a2b3c4d"));
+  EXPECT_TRUE(otaUmSameBuild("esp32s3-v1.19.0-lou-25-base-observer-1a2b3c4d", "esp32s3-v1.19.0-lou-25-base-1a2b3c4d"));
+  EXPECT_FALSE(otaUmSameBuild("esp32s3-v1.19.0-lou-25rc1-asarrc-observer-1a2b3c4d", "esp32s3-v1.19.0-lou-25rc1-base-1a2b3c4d"));
+  EXPECT_TRUE(otaUmSameBuild("esp32s3-v1.19.0-lou-25rc1-base-observer-1a2b3c4d", "esp32s3-v1.19.0-lou-25rc1-base-1a2b3c4d"));
+}
+
 TEST(OtaUpdateMode, TheSameBuildByItsHash) {
   EXPECT_TRUE(otaUmSameBuild("esp32s3-v1.19.0-lou-23rc2-asarrc-1a2b3c4d", "v1.19.0-lou-23rc2-asarrc-1a2b3c4"));
   EXPECT_FALSE(otaUmSameBuild("esp32s3-v1.19.0-lou-23rc2-asarrc-1a2b3c4d", "v1.19.0-lou-23rc2-asarrc-85bbb2ad"));

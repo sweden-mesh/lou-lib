@@ -118,6 +118,12 @@ TEST(ForkFeatureToken, TheVersionNamesTheFeatures) {
   EXPECT_STREQ("asarrc", f);
   EXPECT_TRUE(forkFeaturesOfVersion("esp32s3-v1.19.0-lou-25-base-observer-1a2b3c4d", f, sizeof(f)));
   EXPECT_STREQ("base", f);
+  for (const char* rc : {"esp32s3-v1.19.0-lou-25rc-base-1a2b3c4d", "esp32s3-v1.19.0-lou-25rc12-base-observer-1a2b3c4d"}) {
+    EXPECT_TRUE(forkFeaturesOfVersion(rc, f, sizeof(f))) << rc;   // a candidate names them too
+    EXPECT_STREQ("base", f);
+  }
+  EXPECT_FALSE(forkFeaturesOfVersion("esp32s3-v1.19.0-lou-25r1-base-1a2b3c4d", f, sizeof(f)));
+  EXPECT_FALSE(forkFeaturesOfVersion("esp32s3-v1.19.0-lou-25rc1base-1a2b3c4d", f, sizeof(f)));
   EXPECT_FALSE(forkFeaturesOfVersion("esp32s3-v1.17.1-ar-13-16a05810", f, sizeof(f)));
   EXPECT_STREQ("", f);
   EXPECT_FALSE(forkFeaturesOfVersion("esp32s3-v1.17.1-lou-14-rcar-1a2b3c4d", f, sizeof(f)));  // wrong order

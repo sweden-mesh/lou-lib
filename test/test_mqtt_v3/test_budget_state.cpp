@@ -35,6 +35,7 @@ TEST(TransmitBudgetState, the_restart_commands_the_plane_admits_are_recognised) 
   EXPECT_TRUE(transmitBudgetRestartCommand("reboot"));
   EXPECT_TRUE(transmitBudgetRestartCommand("clkreboot"));
   EXPECT_TRUE(transmitBudgetRestartCommand("ota update"));
+  EXPECT_TRUE(transmitBudgetRestartCommand("ota switch base"));
   EXPECT_TRUE(transmitBudgetRestartCommand("  reboot"));
   EXPECT_FALSE(transmitBudgetRestartCommand("ota check"));
   EXPECT_FALSE(transmitBudgetRestartCommand("get relay"));
